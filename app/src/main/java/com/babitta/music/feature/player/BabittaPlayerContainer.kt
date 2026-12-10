@@ -156,7 +156,7 @@ private fun MiniPlayerBar(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .sharedElement(
-                            state = rememberSharedContentState(key = "artwork_${track.id}"),
+                            sharedContentState = rememberSharedContentState(key = "artwork_${track.id}"),
                             animatedVisibilityScope = animatedVisibilityScope
                         )
                         .size(46.dp)
@@ -301,7 +301,7 @@ private fun FullNowPlayingScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .sharedElement(
-                            state = rememberSharedContentState(key = "artwork_${track.id}"),
+                            sharedContentState = rememberSharedContentState(key = "artwork_${track.id}"),
                             animatedVisibilityScope = animatedVisibilityScope
                         )
                         .fillMaxWidth(0.86f)
