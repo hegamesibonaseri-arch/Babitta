@@ -48,6 +48,8 @@ dependencies {
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+    annotationProcessor("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
 
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
