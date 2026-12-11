@@ -16,7 +16,7 @@ import kotlin.math.max
 
 class WaveformExtractor @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher
 ) {
     suspend fun extractPeaks(
         contentUri: Uri,

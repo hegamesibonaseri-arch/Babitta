@@ -60,7 +60,7 @@ data class LibraryUiState(
 class LibraryViewModel @Inject constructor(
     private val babittaDao: BabittaDao,
     private val localAudioScanner: LocalAudioScanner,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
     private val activeFilter = MutableStateFlow(LibraryFilter.OFFLINE_ONLY)

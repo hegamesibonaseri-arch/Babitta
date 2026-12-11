@@ -20,7 +20,7 @@ import javax.inject.Singleton
 @Singleton
 class AmbientGlowExtractor @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher
 ) {
     private val imageLoader by lazy { ImageLoader(context) }
 

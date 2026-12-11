@@ -18,7 +18,7 @@ import javax.inject.Inject
 
 class LocalAudioScanner @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher
 ) {
     companion object {
         private const val MIN_DURATION_MS = 15_000L
