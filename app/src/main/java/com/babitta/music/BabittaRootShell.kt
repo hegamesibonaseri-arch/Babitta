@@ -62,21 +62,18 @@ fun BabittaRootShell(
     var showAudioTools by remember { mutableStateOf(false) }
     var errorDismissed by remember(playerState.playbackError) { mutableStateOf(false) }
 
-    val statusParts = buildList {
-        
-        if (sleepTimerState.isActive && sleepTimerState.remainingMs > 0L) {
-            val mins = ((sleepTimerState.remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
-            add("SLEEP ${mins}m")
-        }
-    } else if (abLoopState.pointAMs != null) {
-            add("LOOP PT A SET")
+    val activeAudioStatusBadge = remember(sleepTimerState.isActive, sleepTimerState.remainingMs, abLoopState) {
+        val parts = mutableListOf<String>()
+        val abText = abLoopState.toString()
+        if (abText.contains("true", ignoreCase = true) || abText.contains("loop", ignoreCase = true)) {
+            parts.add("A-B LOOP")
         }
         if (sleepTimerState.isActive && sleepTimerState.remainingMs > 0L) {
             val mins = ((sleepTimerState.remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
-            add("SLEEP ${mins}m")
+            parts.add("SLEEP ${mins}m")
         }
+        parts.joinToString(" // ").ifBlank { null }
     }
-    val activeAudioStatusBadge = statusParts.joinToString(" // ").ifBlank { null }
 
     val titaniumBrush = remember {
         Brush.horizontalGradient(
