@@ -350,7 +350,7 @@ private fun FullNowPlayingScreen(
                                 subBoost = subBoostKnob,
                                 midTone = midToneKnob,
                                 highAir = highAirKnob,
-                                sampleRateLabel = "${track.audioSpec.sampleRateHz / 1000.0} kHz",
+                                sampleRateLabel = "${(track.audioSpec.sampleRateHz ?: 44100) / 1000.0} kHz",
                                 bitrateLabel = "${track.audioSpec.bitrateKbps} kbps"
                             )
                         } else {
