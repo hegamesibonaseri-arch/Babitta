@@ -31,7 +31,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
@@ -75,6 +76,7 @@ fun BabittaPlayerContainer(
     onSeek: (Float) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onOpenAudioTools: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val track = uiState.currentTrack ?: return
@@ -97,7 +99,8 @@ fun BabittaPlayerContainer(
                     onSeek = onSeek,
                     onToggleShuffle = onToggleShuffle,
                     onCycleRepeat = onCycleRepeat,
-                    onOpenLyricsQueue = { showLyricsQueueSheet = true }
+                    onOpenLyricsQueue = { showLyricsQueueSheet = true },
+                    onOpenAudioTools = onOpenAudioTools
                 )
             } else {
                 MiniPlayerBar(
@@ -220,6 +223,7 @@ private fun FullNowPlayingScreen(
     onSeek: (Float) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onOpenAudioTools: () -> Unit = {},
     onOpenLyricsQueue: () -> Unit
 ) {
     val track = uiState.currentTrack ?: return
@@ -290,7 +294,7 @@ private fun FullNowPlayingScreen(
                         )
                     }
 
-                    Spacer(Modifier.size(48.dp))
+                    IconButton(onClick = onOpenAudioTools) { Icon(Icons.Rounded.Tune, contentDescription = "Audio Tools & EQ", tint = BabittaPalette.BrushedGold) }
                 }
 
                 Spacer(Modifier.height(24.dp))
@@ -454,7 +458,7 @@ private fun FullNowPlayingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.QueueMusic,
+                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                             contentDescription = null,
                             tint = BabittaPalette.BrushedGold,
                             modifier = Modifier.size(18.dp)

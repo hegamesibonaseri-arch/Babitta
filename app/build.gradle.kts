@@ -36,6 +36,7 @@ dependencies {
     implementation(libs.androidx.compose.icons.extended)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.palette)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)

@@ -97,7 +97,7 @@ fun OnlineDiscoverScreen(
                     if (encoded.isNotEmpty()) "https://music.youtube.com/search?q=$encoded"
                     else "https://music.youtube.com"
                 )
-                context.startActivity(Intent(Intent.ACTION_VIEW, ytMusicUri))
+                try { context.startActivity(Intent(Intent.ACTION_VIEW, ytMusicUri)) } catch (_: Exception) {}
             },
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.fillMaxWidth()

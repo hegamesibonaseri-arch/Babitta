@@ -17,7 +17,8 @@ data class PlayerUiState(
     val ambientGlowColor: Color = BabittaPalette.BrushedGold,
     val lyrics: List<LyricLine> = emptyList(),
     val activeLyricIndex: Int = -1,
-    val upNextQueue: List<Track> = emptyList()
+    val upNextQueue: List<Track> = emptyList(),
+    val playbackError: String? = null
 ) {
     val progress: Float
         get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f

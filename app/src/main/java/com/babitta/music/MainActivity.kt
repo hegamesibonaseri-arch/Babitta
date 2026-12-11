@@ -13,7 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.babitta.music.core.ui.theme.BabittaPalette
 import com.babitta.music.core.ui.theme.BabittaTheme
 import com.babitta.music.feature.library.LibraryViewModel

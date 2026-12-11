@@ -11,6 +11,7 @@ room = "2.8.0"
 coil = "3.7.0"
 glance = "1.2.0"
 palette = "1.0.0"
+lifecycle = "2.11.0"
 coroutines = "1.11.0"
 serialization = "1.12.0"
 
@@ -23,6 +24,7 @@ androidx-compose-animation = { group = "androidx.compose.animation", name = "ani
 androidx-compose-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-palette = { group = "androidx.palette", name = "palette-ktx", version.ref = "palette" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 
 # Media3 (ExoPlayer + Session + Common)
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }

@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -15,6 +16,7 @@ import com.babitta.music.core.audio.AbLoopState
 import com.babitta.music.core.audio.AmbientGlowExtractor
 import com.babitta.music.core.audio.BabittaEqualizerController
 import com.babitta.music.core.audio.BabittaPlaybackService
+import com.babitta.music.core.audio.EqPreset
 import com.babitta.music.core.audio.EqualizerState
 import com.babitta.music.core.audio.SleepTimerController
 import com.babitta.music.core.audio.SleepTimerState
@@ -64,6 +66,10 @@ class PlayerViewModel @Inject constructor(
     private var activeQueueList: List<Track> = emptyList()
 
     private val playerListener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            _uiState.update { it.copy(isPlaying = false, playbackError = error.localizedMessage ?: "Playback failed") }
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _uiState.update { it.copy(isPlaying = isPlaying) }
             if (isPlaying) startPositionPolling() else stopPositionPolling()
@@ -199,6 +205,10 @@ class PlayerViewModel @Inject constructor(
             onTimerComplete = { mediaController?.pause() }
         )
     }
+
+    fun setEqEnabled(enabled: Boolean) = eqController.setEnabled(enabled)
+    fun applyEqPreset(preset: EqPreset) = eqController.applyPreset(preset)
+    fun setEqBandLevel(bandIndex: Short, levelDb: Float) = eqController.setBandLevel(bandIndex, levelDb)
 
     fun cancelSleepTimer() {
         sleepTimerController.cancel(onVolumeRestore = { mediaController?.volume = 1f })
