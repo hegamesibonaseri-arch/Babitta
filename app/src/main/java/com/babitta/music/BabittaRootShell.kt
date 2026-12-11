@@ -67,9 +67,9 @@ fun BabittaRootShell(
                             icon = { Icon(Icons.Rounded.Folder, contentDescription = "Local Folders") },
                             label = { Text("Local Folders") },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = BabittaPalette.ObsidianBg,
-                                selectedTextColor = BabittaPalette.BrushedGold,
-                                indicatorColor = BabittaPalette.BrushedGold,
+                                selectedIconColor = BabittaPalette.OledScreenBg,
+                                selectedTextColor = BabittaPalette.CyanGlow,
+                                indicatorColor = BabittaPalette.CyanGlow,
                                 unselectedIconColor = BabittaPalette.TextSecondary,
                                 unselectedTextColor = BabittaPalette.TextSecondary
                             )
@@ -80,9 +80,9 @@ fun BabittaRootShell(
                             icon = { Icon(Icons.Rounded.Public, contentDescription = "Online") },
                             label = { Text("Online") },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = BabittaPalette.ObsidianBg,
-                                selectedTextColor = BabittaPalette.BrushedGold,
-                                indicatorColor = BabittaPalette.BrushedGold,
+                                selectedIconColor = BabittaPalette.OledScreenBg,
+                                selectedTextColor = BabittaPalette.CyanGlow,
+                                indicatorColor = BabittaPalette.CyanGlow,
                                 unselectedIconColor = BabittaPalette.TextSecondary,
                                 unselectedTextColor = BabittaPalette.TextSecondary
                             )
@@ -115,7 +115,6 @@ fun BabittaRootShell(
             }
         }
 
-        // Single SharedTransitionLayout instance for smooth mini <-> full morph
         if (playerState.currentTrack != null) {
             BabittaPlayerContainer(
                 uiState = playerState,
@@ -128,6 +127,18 @@ fun BabittaRootShell(
                 onToggleShuffle = playerViewModel::toggleShuffle,
                 onCycleRepeat = playerViewModel::cycleRepeatMode,
                 onOpenAudioTools = { showAudioTools = true },
+                onSubBoostChange = { norm ->
+                    playerViewModel.setEqEnabled(true)
+                    playerViewModel.setEqBandLevel(0, (norm - 0.5f) * 24f)
+                },
+                onMidToneChange = { norm ->
+                    playerViewModel.setEqEnabled(true)
+                    playerViewModel.setEqBandLevel(2, (norm - 0.5f) * 24f)
+                },
+                onHighAirChange = { norm ->
+                    playerViewModel.setEqEnabled(true)
+                    playerViewModel.setEqBandLevel(4, (norm - 0.5f) * 24f)
+                },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = if (isPlayerExpanded) 0.dp else 80.dp)

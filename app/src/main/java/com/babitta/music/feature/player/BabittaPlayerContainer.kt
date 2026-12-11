@@ -1,13 +1,12 @@
 package com.babitta.music.feature.player
 
+import android.content.Context
+import android.media.AudioManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,17 +23,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
@@ -45,16 +40,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,6 +74,9 @@ fun BabittaPlayerContainer(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenAudioTools: () -> Unit = {},
+    onSubBoostChange: (Float) -> Unit = {},
+    onMidToneChange: (Float) -> Unit = {},
+    onHighAirChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val track = uiState.currentTrack ?: return
@@ -100,7 +100,10 @@ fun BabittaPlayerContainer(
                     onToggleShuffle = onToggleShuffle,
                     onCycleRepeat = onCycleRepeat,
                     onOpenLyricsQueue = { showLyricsQueueSheet = true },
-                    onOpenAudioTools = onOpenAudioTools
+                    onOpenAudioTools = onOpenAudioTools,
+                    onSubBoostChange = onSubBoostChange,
+                    onMidToneChange = onMidToneChange,
+                    onHighAirChange = onHighAirChange
                 )
             } else {
                 MiniPlayerBar(
@@ -142,10 +145,9 @@ private fun MiniPlayerBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .navigationBarsPadding()
-                .clip(RoundedCornerShape(18.dp))
-                .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(18.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(14.dp))
                 .clickable(onClick = onExpand),
             color = BabittaPalette.CharcoalSurface
         ) {
@@ -162,9 +164,10 @@ private fun MiniPlayerBar(
                             sharedContentState = rememberSharedContentState(key = "artwork_${track.id}"),
                             animatedVisibilityScope = animatedVisibilityScope
                         )
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(BabittaPalette.ElevatedCard)
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, BabittaPalette.CyanGlow.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .background(BabittaPalette.OledScreenBg)
                 )
 
                 Spacer(Modifier.width(12.dp))
@@ -185,7 +188,7 @@ private fun MiniPlayerBar(
                     Text(
                         text = track.artist,
                         style = MaterialTheme.typography.bodySmall,
-                        color = BabittaPalette.TextSecondary,
+                        color = BabittaPalette.CyanGlow,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -195,14 +198,14 @@ private fun MiniPlayerBar(
                     Icon(
                         imageVector = if (uiState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-                        tint = BabittaPalette.BrushedGold
+                        tint = BabittaPalette.CyanGlow
                     )
                 }
                 IconButton(onClick = onSkipNext) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next",
-                        tint = BabittaPalette.TextPrimary
+                        tint = BabittaPalette.TitaniumPlate
                     )
                 }
             }
@@ -223,252 +226,445 @@ private fun FullNowPlayingScreen(
     onSeek: (Float) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
-    onOpenAudioTools: () -> Unit = {},
-    onOpenLyricsQueue: () -> Unit
+    onOpenLyricsQueue: () -> Unit,
+    onOpenAudioTools: () -> Unit,
+    onSubBoostChange: (Float) -> Unit,
+    onMidToneChange: (Float) -> Unit,
+    onHighAirChange: (Float) -> Unit
 ) {
     val track = uiState.currentTrack ?: return
-    val extendedColors = LocalBabittaColors.current
+    val context = LocalContext.current
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val maxVol = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
 
-    val artScale by animateFloatAsState(
-        targetValue = if (uiState.isPlaying) 1.0f else 0.93f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "album_art_scale"
-    )
+    var volumeKnob by remember {
+        mutableFloatStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol)
+    }
+    var subBoostKnob by remember { mutableFloatStateOf(0.5f) }
+    var midToneKnob by remember { mutableFloatStateOf(0.5f) }
+    var highAirKnob by remember { mutableFloatStateOf(0.5f) }
+    var showVisualizer by remember { mutableStateOf(true) }
 
     val sourceLabel = when (val src = track.source) {
-        is AudioSource.LocalFile -> "Offline • ${src.folderPath.substringAfterLast('/')}"
-        is AudioSource.RemoteStream -> "Online • ${src.providerName}"
+        is AudioSource.LocalFile -> "OFFLINE // ${src.folderPath.substringAfterLast('/').uppercase()}"
+        is AudioSource.RemoteStream -> "ONLINE // ${src.providerName.uppercase()}"
+    }
+
+    val titaniumBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(Color(0xFFB5AEA2), BabittaPalette.TitaniumLight, BabittaPalette.TitaniumPlate, Color(0xFFAFA89C))
+        )
+    }
+    val gunmetalBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF2E3035), Color(0xFF222428), Color(0xFF191B1E))
+        )
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(BabittaPalette.ObsidianBg)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        uiState.ambientGlowColor.copy(alpha = 0.16f),
-                        Color.Transparent
-                    ),
-                    radius = 950f
-                )
-            )
+            .background(gunmetalBrush)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp)
     ) {
         with(sharedTransitionScope) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    IconButton(onClick = onCollapse) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Collapse Player",
-                            tint = BabittaPalette.TextPrimary
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(BabittaPalette.CharcoalSurface)
-                            .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(50))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = sourceLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BabittaPalette.SoftGoldHighlight
-                        )
-                    }
-
-                    IconButton(onClick = onOpenAudioTools) { Icon(Icons.Rounded.Tune, contentDescription = "Audio Tools & EQ", tint = BabittaPalette.BrushedGold) }
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                AsyncImage(
-                    model = track.artworkUri,
-                    contentDescription = track.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .sharedElement(
-                            sharedContentState = rememberSharedContentState(key = "artwork_${track.id}"),
-                            animatedVisibilityScope = animatedVisibilityScope
-                        )
-                        .fillMaxWidth(0.86f)
-                        .aspectRatio(1f)
-                        .scale(artScale)
-                        .clip(RoundedCornerShape(24.dp))
-                        .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(24.dp))
-                        .background(BabittaPalette.ElevatedCard)
-                )
-
-                Spacer(Modifier.height(28.dp))
-
-                Text(
-                    text = track.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = BabittaPalette.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.sharedBounds(
-                        sharedContentState = rememberSharedContentState(key = "title_${track.id}"),
-                        animatedVisibilityScope = animatedVisibilityScope
-                    )
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = track.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = BabittaPalette.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(Modifier.height(10.dp))
-
+            Column(modifier = Modifier.fillMaxSize()) {
+                // 1. TOP BRUSHED TITANIUM FACEPLATE WITH CORNER SCREWS
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(BabittaPalette.ElevatedCard)
-                        .border(0.75.dp, BabittaPalette.BrushedGold.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = track.audioSpec.toBadgeLabel(),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = BabittaPalette.SoftGoldHighlight
-                    )
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                WaveformScrubber(
-                    peaks = track.waveformPeaks,
-                    progress = uiState.progress,
-                    onSeek = onSeek
-                )
-
-                Row(
-                    modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .background(titaniumBrush)
+                        .border(0.5.dp, Color(0xFF706B63))
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
                 ) {
-                    Text(
-                        text = formatDuration(uiState.positionMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = BabittaPalette.TextSecondary
-                    )
-                    Text(
-                        text = formatDuration(uiState.durationMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = BabittaPalette.TextSecondary
-                    )
+                    HardwareScrew(modifier = Modifier.align(Alignment.TopStart))
+                    HardwareScrew(modifier = Modifier.align(Alignment.TopEnd))
+                    HardwareScrew(modifier = Modifier.align(Alignment.BottomStart))
+                    HardwareScrew(modifier = Modifier.align(Alignment.BottomEnd))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "BABITTA // BESPOKE AUDIO PLAYER",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp,
+                                color = Color(0xFF141517)
+                            )
+                            Text(
+                                text = "MODULE 01: MAIN REPRODUCER / TRANSPORT",
+                                fontSize = 8.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF36383E)
+                            )
+                            Text(
+                                text = sourceLabel,
+                                fontSize = 8.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = Color(0xFF4A4D54)
+                            )
+                        }
+
+                        IconButton(onClick = onCollapse, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "Collapse Player",
+                                tint = Color(0xFF141517)
+                            )
+                        }
+                    }
                 }
 
-                Spacer(Modifier.height(20.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                // 2. GUNMETAL ANODIZED MAIN CHASSIS
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    IconButton(onClick = onToggleShuffle) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = if (uiState.isShuffleEnabled) BabittaPalette.BrushedGold else BabittaPalette.TextSecondary
-                        )
-                    }
-                    IconButton(onClick = onSkipPrevious) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipPrevious,
-                            contentDescription = "Previous",
-                            tint = BabittaPalette.TextPrimary,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
+                    // Recessed Glossy OLED Display (Tap to toggle 3D Wavetable <-> Album Art)
                     Box(
                         modifier = Modifier
-                            .size(68.dp)
-                            .clip(CircleShape)
-                            .background(BabittaPalette.CharcoalSurface)
-                            .border(2.dp, BabittaPalette.BrushedGold, CircleShape)
-                            .clickable(onClick = onPlayPause),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(188.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF111317))
+                            .border(2.dp, Color(0xFF4A4D55), RoundedCornerShape(14.dp))
+                            .padding(5.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showVisualizer = !showVisualizer }
                     ) {
-                        Icon(
-                            imageVector = if (uiState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-                            tint = BabittaPalette.BrushedGold,
-                            modifier = Modifier.size(36.dp)
-                        )
-                    }
-                    IconButton(onClick = onSkipNext) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = "Next",
-                            tint = BabittaPalette.TextPrimary,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-                    IconButton(onClick = onCycleRepeat) {
-                        val (icon, tint) = when (uiState.repeatMode) {
-                            RepeatMode.OFF -> Icons.Rounded.Repeat to BabittaPalette.TextSecondary
-                            RepeatMode.ALL -> Icons.Rounded.Repeat to BabittaPalette.BrushedGold
-                            RepeatMode.ONE -> Icons.Rounded.RepeatOne to BabittaPalette.BrushedGold
+                        if (showVisualizer) {
+                            OledWavetableVisualizer(
+                                isPlaying = uiState.isPlaying,
+                                subBoost = subBoostKnob,
+                                midTone = midToneKnob,
+                                highAir = highAirKnob,
+                                sampleRateLabel = "${track.audioSpec.sampleRateHz / 1000.0} kHz",
+                                bitrateLabel = "${track.audioSpec.bitrateKbps} kbps"
+                            )
+                        } else {
+                            AsyncImage(
+                                model = track.artworkUri,
+                                contentDescription = track.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .sharedElement(
+                                        sharedContentState = rememberSharedContentState(key = "artwork_${track.id}"),
+                                        animatedVisibilityScope = animatedVisibilityScope
+                                    )
+                                    .fillMaxSize()
+                                    .background(BabittaPalette.OledScreenBg)
+                            )
                         }
-                        Icon(imageVector = icon, contentDescription = "Repeat", tint = tint)
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Track Metadata & Hi-Res Hardware Badge
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "NOW PLAYING // ACTIVE DECK",
+                            fontSize = 8.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = BabittaPalette.TextSecondary
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = track.title.uppercase(),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = BabittaPalette.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.sharedBounds(
+                                sharedContentState = rememberSharedContentState(key = "title_${track.id}"),
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                        )
+                        Text(
+                            text = track.artist.uppercase(),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.8.sp,
+                            color = BabittaPalette.TitaniumPlate,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFF1A1C20))
+                                .border(1.dp, BabittaPalette.TitaniumDark.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 14.dp, height = 6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(BabittaPalette.CyanGlow, BabittaPalette.AmberTick)
+                                        )
+                                    )
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = track.audioSpec.toBadgeLabel(),
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = BabittaPalette.TitaniumLight
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Cyan Waveform Scrubber + Timestamps
+                    WaveformScrubber(
+                        peaks = track.waveformPeaks,
+                        progress = uiState.progress,
+                        onSeek = onSeek
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = formatDuration(uiState.positionMs),
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = BabittaPalette.TitaniumPlate
+                        )
+                        Text(
+                            text = formatDuration(uiState.durationMs),
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = BabittaPalette.TextSecondary
+                        )
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // 4 Machined Metallic Rotary Knobs
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        RotaryHardwareKnob(
+                            label = "VOLUME",
+                            value = volumeKnob,
+                            onValueChange = { v ->
+                                volumeKnob = v
+                                val targetVol = (v * maxVol).toInt().coerceIn(0, maxVol)
+                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                            }
+                        )
+                        RotaryHardwareKnob(
+                            label = "SUB BOOST",
+                            value = subBoostKnob,
+                            onValueChange = { v ->
+                                subBoostKnob = v
+                                onSubBoostChange(v)
+                            }
+                        )
+                        RotaryHardwareKnob(
+                            label = "MID / TONE",
+                            value = midToneKnob,
+                            onValueChange = { v ->
+                                midToneKnob = v
+                                onMidToneChange(v)
+                            }
+                        )
+                        RotaryHardwareKnob(
+                            label = "HIGH / AIR",
+                            value = highAirKnob,
+                            onValueChange = { v ->
+                                highAirKnob = v
+                                onHighAirChange(v)
+                            }
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    // Metallic Toggle Switches & Machined Transport Ring
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HardwareToggleSwitch(
+                            label = "SHUFFLE",
+                            isActive = uiState.isShuffleEnabled,
+                            onClick = onToggleShuffle
+                        )
+
+                        // Machined Previous Button
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(Color(0xFFD0CBC1), Color(0xFF7B7E85))
+                                        )
+                                    )
+                                    .border(2.dp, Color(0xFF17181C), CircleShape)
+                                    .clickable(onClick = onSkipPrevious),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SkipPrevious,
+                                    contentDescription = "Previous",
+                                    tint = Color(0xFF141517),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text("PREV", fontSize = 8.5.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
+                        }
+
+                        // Large Brushed Titanium Play/Pause Button with Cyan Halo
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(BabittaPalette.CyanGlow.copy(alpha = 0.75f), Color(0xFF1A1C20))
+                                    )
+                                )
+                                .padding(4.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.sweepGradient(
+                                        listOf(
+                                            Color(0xFFE2DDD3),
+                                            Color(0xFF909299),
+                                            Color(0xFFEBE7DE),
+                                            Color(0xFF81838A),
+                                            Color(0xFFE2DDD3)
+                                        )
+                                    )
+                                )
+                                .border(1.5.dp, BabittaPalette.CyanBright.copy(alpha = 0.8f), CircleShape)
+                                .clickable(onClick = onPlayPause),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+                                tint = Color(0xFF141517),
+                                modifier = Modifier.size(38.dp)
+                            )
+                        }
+
+                        // Machined Next Button
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(Color(0xFFD0CBC1), Color(0xFF7B7E85))
+                                        )
+                                    )
+                                    .border(2.dp, Color(0xFF17181C), CircleShape)
+                                    .clickable(onClick = onSkipNext),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SkipNext,
+                                    contentDescription = "Next",
+                                    tint = Color(0xFF141517),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text("NEXT", fontSize = 8.5.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
+                        }
+
+                        HardwareToggleSwitch(
+                            label = if (uiState.repeatMode == RepeatMode.ONE) "RPT-1" else "REPEAT",
+                            isActive = uiState.repeatMode != RepeatMode.OFF,
+                            onClick = onCycleRepeat
+                        )
                     }
                 }
 
-                Spacer(Modifier.weight(1f))
-
-                Surface(
-                    onClick = onOpenLyricsQueue,
-                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                    color = BabittaPalette.CharcoalSurface,
+                // 3. BOTTOM BRUSHED TITANIUM PATCHBAY BAR (EQ, LYRICS, QUEUE)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(
-                            1.dp,
-                            extendedColors.cardBorder,
-                            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-                        )
+                        .background(titaniumBrush)
+                        .border(0.5.dp, Color(0xFF706B63))
+                        .padding(horizontal = 8.dp, vertical = 10.dp)
                 ) {
+                    HardwareScrew(modifier = Modifier.align(Alignment.BottomStart), size = 10.dp)
+                    HardwareScrew(modifier = Modifier.align(Alignment.BottomEnd), size = 10.dp)
+
                     Row(
-                        modifier = Modifier.padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                            contentDescription = null,
-                            tint = BabittaPalette.BrushedGold,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Lyrics & Up Next Queue",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = BabittaPalette.TextPrimary
-                        )
+                        Row(
+                            modifier = Modifier.clickable(onClick = onOpenAudioTools),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            HardwareJackSocket(size = 18.dp)
+                            Spacer(Modifier.width(5.dp))
+                            Column {
+                                Text("MODULE 02:", fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141517))
+                                Text("EQ / FREQ", fontSize = 8.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF33363C))
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.clickable(onClick = onOpenLyricsQueue),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            HardwareJackSocket(size = 18.dp)
+                            Spacer(Modifier.width(5.dp))
+                            Column {
+                                Text("MODULE 03:", fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141517))
+                                Text("LYRICS / LRC", fontSize = 8.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF33363C))
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.clickable(onClick = onOpenLyricsQueue),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            HardwareJackSocket(size = 18.dp)
+                            Spacer(Modifier.width(5.dp))
+                            Column {
+                                Text("MODULE 04:", fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141517))
+                                Text("QUEUE", fontSize = 8.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF33363C))
+                            }
+                        }
                     }
                 }
             }
