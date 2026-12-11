@@ -135,8 +135,10 @@ fun LyricsAndQueueBottomSheet(
                             .height(340.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        itemsIndexed(lyrics) { index, line ->
+                        itemsIndexed(lyrics) { index: Int, entry: LyricLine ->
                             val isCurrent = index == activeLyricIndex
+                            val lineTimeMs = entry.timeMs
+                            val lineText = entry.text
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -148,20 +150,20 @@ fun LyricsAndQueueBottomSheet(
                                         shape = RoundedCornerShape(8.dp)
                                     )
                                     .clickable {
-                                        onSeekToLyricMs(line.timestampMs)
+                                        onSeekToLyricMs(lineTimeMs)
                                     }
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = formatTimestamp(line.timestampMs),
+                                    text = formatTimestamp(lineTimeMs),
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = if (isCurrent) BabittaPalette.AmberTick else BabittaPalette.TextSecondary,
                                     modifier = Modifier.width(54.dp)
                                 )
                                 Text(
-                                    text = line.text,
+                                    text = lineText,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                                     color = if (isCurrent) BabittaPalette.CyanBright else BabittaPalette.TextPrimary,
@@ -194,7 +196,7 @@ fun LyricsAndQueueBottomSheet(
                             .height(340.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        itemsIndexed(upNextQueue, key = { idx, t -> "${t.id}_$idx" }) { index, queuedTrack ->
+                        itemsIndexed(upNextQueue, key = { idx: Int, t: Track -> "${t.id}_$idx" }) { index: Int, queuedTrack: Track ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

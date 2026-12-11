@@ -1,5 +1,7 @@
 package com.babitta.music.feature.library
 
+import android.os.Environment
+import android.os.StatFs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,11 +91,20 @@ fun MediaLibraryScreen(
         )
     }
 
-    val freeGb = uiState.freeStorageBytes / (1024.0 * 1024.0 * 1024.0)
-    val totalGb = uiState.totalStorageBytes.coerceAtLeast(1L) / (1024.0 * 1024.0 * 1024.0)
-    val usedFraction = ((totalGb - freeGb) / totalGb).toFloat().coerceIn(0f, 1f)
-    val tracks = uiState.tracks
+    val (freeGb, usedFraction) = remember(uiState.isScanning) {
+        try {
+            val stat = StatFs(Environment.getDataDirectory().path)
+            val freeBytes = stat.availableBytes.toDouble()
+            val totalBytes = stat.totalBytes.coerceAtLeast(1L).toDouble()
+            val freeG = freeBytes / (1024.0 * 1024.0 * 1024.0)
+            val usedFrac = ((totalBytes - freeBytes) / totalBytes).toFloat().coerceIn(0f, 1f)
+            freeG to usedFrac
+        } catch (_: Exception) {
+            0.0 to 0f
+        }
+    }
 
+    val tracks = uiState.tracks
     var viewMode by remember { mutableStateOf(LibraryViewMode.TRACKS) }
     var selectedFolder by remember { mutableStateOf<String?>(null) }
 
@@ -151,7 +162,6 @@ fun MediaLibraryScreen(
             }
         }
 
-        // View Mode Switcher (ALL TRACKS vs BY FOLDER) + Filter Chips
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)

@@ -63,7 +63,7 @@ fun BabittaRootShell(
     var errorDismissed by remember(playerState.playbackError) { mutableStateOf(false) }
 
     val statusParts = buildList {
-        if (abLoopState.isLooping) {
+        if (abLoopState.isEnabled) {
             add("A-B LOOP ACTIVE")
         } else if (abLoopState.pointAMs != null) {
             add("LOOP PT A SET")
