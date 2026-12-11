@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -237,13 +239,22 @@ private fun FullNowPlayingScreen(
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val maxVol = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
 
+    var lastAppliedVol by remember {
+        mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
+    }
     var volumeKnob by remember {
-        mutableFloatStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol)
+        mutableFloatStateOf(lastAppliedVol.toFloat() / maxVol)
     }
     var subBoostKnob by remember { mutableFloatStateOf(0.5f) }
     var midToneKnob by remember { mutableFloatStateOf(0.5f) }
     var highAirKnob by remember { mutableFloatStateOf(0.5f) }
     var showVisualizer by remember { mutableStateOf(true) }
+
+    val statusLabel = when {
+        uiState.playbackError != null -> "ERROR"
+        uiState.isPlaying -> "PLAYING"
+        else -> "PAUSED"
+    }
 
     val sourceLabel = when (val src = track.source) {
         is AudioSource.LocalFile -> "OFFLINE // ${src.folderPath.substringAfterLast('/').uppercase()}"
@@ -270,7 +281,6 @@ private fun FullNowPlayingScreen(
     ) {
         with(sharedTransitionScope) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 1. TOP BRUSHED TITANIUM FACEPLATE WITH CORNER SCREWS
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -300,20 +310,20 @@ private fun FullNowPlayingScreen(
                             )
                             Text(
                                 text = "MODULE 01: MAIN REPRODUCER / TRANSPORT",
-                                fontSize = 8.5.sp,
+                                fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF36383E)
                             )
                             Text(
                                 text = sourceLabel,
-                                fontSize = 8.sp,
+                                fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = Color(0xFF4A4D54)
                             )
                         }
 
-                        IconButton(onClick = onCollapse, modifier = Modifier.size(34.dp)) {
+                        IconButton(onClick = onCollapse, modifier = Modifier.size(36.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = "Collapse Player",
@@ -323,7 +333,6 @@ private fun FullNowPlayingScreen(
                     }
                 }
 
-                // 2. GUNMETAL ANODIZED MAIN CHASSIS
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -332,11 +341,10 @@ private fun FullNowPlayingScreen(
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Recessed Glossy OLED Display (Tap to toggle 3D Wavetable <-> Album Art)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(188.dp)
+                            .heightIn(min = 156.dp, max = 204.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0xFF111317))
                             .border(2.dp, Color(0xFF4A4D55), RoundedCornerShape(14.dp))
@@ -347,11 +355,13 @@ private fun FullNowPlayingScreen(
                         if (showVisualizer) {
                             OledWavetableVisualizer(
                                 isPlaying = uiState.isPlaying,
+                                isScreenActive = true,
                                 subBoost = subBoostKnob,
                                 midTone = midToneKnob,
                                 highAir = highAirKnob,
                                 sampleRateLabel = "${(track.audioSpec.sampleRateHz ?: 44100) / 1000.0} kHz",
-                                bitrateLabel = "${track.audioSpec.bitrateKbps} kbps"
+                                bitrateLabel = "${track.audioSpec.bitrateKbps} kbps",
+                                statusLabel = statusLabel
                             )
                         } else {
                             AsyncImage(
@@ -371,11 +381,10 @@ private fun FullNowPlayingScreen(
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Track Metadata & Hi-Res Hardware Badge
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = "NOW PLAYING // ACTIVE DECK",
-                            fontSize = 8.5.sp,
+                            fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             color = BabittaPalette.TextSecondary
                         )
@@ -435,7 +444,6 @@ private fun FullNowPlayingScreen(
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Cyan Waveform Scrubber + Timestamps
                     WaveformScrubber(
                         peaks = track.waveformPeaks,
                         progress = uiState.progress,
@@ -463,22 +471,26 @@ private fun FullNowPlayingScreen(
 
                     Spacer(Modifier.height(14.dp))
 
-                    // 4 Machined Metallic Rotary Knobs
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         RotaryHardwareKnob(
-                            label = "VOLUME",
+                            label = "VOL",
                             value = volumeKnob,
                             onValueChange = { v ->
                                 volumeKnob = v
                                 val targetVol = (v * maxVol).toInt().coerceIn(0, maxVol)
-                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                                if (targetVol != lastAppliedVol) {
+                                    lastAppliedVol = targetVol
+                                    try {
+                                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                                    } catch (_: Exception) {}
+                                }
                             }
                         )
                         RotaryHardwareKnob(
-                            label = "SUB BOOST",
+                            label = "SUB",
                             value = subBoostKnob,
                             onValueChange = { v ->
                                 subBoostKnob = v
@@ -486,7 +498,7 @@ private fun FullNowPlayingScreen(
                             }
                         )
                         RotaryHardwareKnob(
-                            label = "MID / TONE",
+                            label = "MID",
                             value = midToneKnob,
                             onValueChange = { v ->
                                 midToneKnob = v
@@ -494,7 +506,7 @@ private fun FullNowPlayingScreen(
                             }
                         )
                         RotaryHardwareKnob(
-                            label = "HIGH / AIR",
+                            label = "HIGH",
                             value = highAirKnob,
                             onValueChange = { v ->
                                 highAirKnob = v
@@ -505,7 +517,6 @@ private fun FullNowPlayingScreen(
 
                     Spacer(Modifier.height(16.dp))
 
-                    // Metallic Toggle Switches & Machined Transport Ring
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -517,7 +528,6 @@ private fun FullNowPlayingScreen(
                             onClick = onToggleShuffle
                         )
 
-                        // Machined Previous Button
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
                                 modifier = Modifier
@@ -534,16 +544,15 @@ private fun FullNowPlayingScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.SkipPrevious,
-                                    contentDescription = "Previous",
+                                    contentDescription = "Previous Track",
                                     tint = Color(0xFF141517),
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
                             Spacer(Modifier.height(3.dp))
-                            Text("PREV", fontSize = 8.5.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
+                            Text("PREV", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
                         }
 
-                        // Large Brushed Titanium Play/Pause Button with Cyan Halo
                         Box(
                             modifier = Modifier
                                 .size(76.dp)
@@ -578,7 +587,6 @@ private fun FullNowPlayingScreen(
                             )
                         }
 
-                        // Machined Next Button
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
                                 modifier = Modifier
@@ -595,13 +603,13 @@ private fun FullNowPlayingScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.SkipNext,
-                                    contentDescription = "Next",
+                                    contentDescription = "Next Track",
                                     tint = Color(0xFF141517),
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
                             Spacer(Modifier.height(3.dp))
-                            Text("NEXT", fontSize = 8.5.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
+                            Text("NEXT", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
                         }
 
                         HardwareToggleSwitch(
@@ -612,7 +620,6 @@ private fun FullNowPlayingScreen(
                     }
                 }
 
-                // 3. BOTTOM BRUSHED TITANIUM PATCHBAY BAR (EQ, LYRICS, QUEUE)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -637,8 +644,8 @@ private fun FullNowPlayingScreen(
                             HardwareJackSocket(size = 18.dp)
                             Spacer(Modifier.width(5.dp))
                             Column {
-                                Text("MODULE 02:", fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141517))
-                                Text("EQ / FREQ", fontSize = 8.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF33363C))
+                                Text("EQ / FREQ", fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141517))
+                                Text("MOD 02", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF33363C))
                             }
                         }
 
@@ -649,8 +656,8 @@ private fun FullNowPlayingScreen(
                             HardwareJackSocket(size = 18.dp)
                             Spacer(Modifier.width(5.dp))
                             Column {
-                                Text("MODULE 03:", fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141517))
-                                Text("LYRICS / LRC", fontSize = 8.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF33363C))
+                                Text("LYRICS", fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141517))
+                                Text("MOD 03", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF33363C))
                             }
                         }
 
@@ -661,8 +668,8 @@ private fun FullNowPlayingScreen(
                             HardwareJackSocket(size = 18.dp)
                             Spacer(Modifier.width(5.dp))
                             Column {
-                                Text("MODULE 04:", fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141517))
-                                Text("QUEUE", fontSize = 8.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF33363C))
+                                Text("QUEUE", fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141517))
+                                Text("MOD 04", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF33363C))
                             }
                         }
                     }

@@ -3,11 +3,14 @@ package com.babitta.music
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Public
@@ -16,7 +19,9 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,6 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,6 +60,7 @@ fun BabittaRootShell(
     var selectedTab by remember { mutableIntStateOf(0) }
     var isPlayerExpanded by remember { mutableStateOf(false) }
     var showAudioTools by remember { mutableStateOf(false) }
+    var errorDismissed by remember(playerState.playbackError) { mutableStateOf(false) }
 
     val titaniumBrush = remember {
         Brush.horizontalGradient(
@@ -140,7 +147,8 @@ fun BabittaRootShell(
                         uiState = libraryState,
                         onFilterSelected = libraryViewModel::setFilter,
                         onScanLocalFolders = { libraryViewModel.scanLocalFolders() },
-                        onTrackClick = { queue, index -> playerViewModel.playQueue(queue, index) }
+                        onTrackClick = { queue, index -> playerViewModel.playQueue(queue, index) },
+                        activeTrackId = playerState.currentTrack?.id
                     )
                     1 -> OnlineDiscoverScreen(
                         remoteStreams = libraryState.remoteStreams,
@@ -149,6 +157,37 @@ fun BabittaRootShell(
                         onAddStream = libraryViewModel::addRemoteStream,
                         onPlayStream = { queue, index -> playerViewModel.playQueue(queue, index) }
                     )
+                }
+            }
+        }
+
+        if (playerState.playbackError != null && !errorDismissed) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .border(1.dp, BabittaPalette.AmberTick, RoundedCornerShape(10.dp)),
+                color = BabittaPalette.OledScreenBg,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "AUDIO ERR // ${playerState.playbackError}",
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = BabittaPalette.AmberTick,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { errorDismissed = true }) {
+                        Text("OK", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.CyanGlow)
+                    }
                 }
             }
         }
@@ -166,15 +205,15 @@ fun BabittaRootShell(
                 onCycleRepeat = playerViewModel::cycleRepeatMode,
                 onOpenAudioTools = { showAudioTools = true },
                 onSubBoostChange = { norm ->
-                    playerViewModel.setEqEnabled(true)
+                    if (!eqState.isEnabled) playerViewModel.setEqEnabled(true)
                     playerViewModel.setEqBandLevel(0, (norm - 0.5f) * 24f)
                 },
                 onMidToneChange = { norm ->
-                    playerViewModel.setEqEnabled(true)
+                    if (!eqState.isEnabled) playerViewModel.setEqEnabled(true)
                     playerViewModel.setEqBandLevel(2, (norm - 0.5f) * 24f)
                 },
                 onHighAirChange = { norm ->
-                    playerViewModel.setEqEnabled(true)
+                    if (!eqState.isEnabled) playerViewModel.setEqEnabled(true)
                     playerViewModel.setEqBandLevel(4, (norm - 0.5f) * 24f)
                 },
                 modifier = Modifier

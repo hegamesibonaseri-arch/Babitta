@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +42,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -71,6 +76,12 @@ fun HardwareScrew(modifier: Modifier = Modifier, size: Dp = 12.dp) {
             radius = r * 0.48f,
             center = c
         )
+        drawLine(
+            color = Color(0xFF9EA2AA).copy(alpha = 0.45f),
+            start = Offset(c.x - r * 0.35f, c.y),
+            end = Offset(c.x + r * 0.35f, c.y),
+            strokeWidth = 1f
+        )
         drawCircle(
             color = Color(0xFF9EA2AA).copy(alpha = 0.5f),
             radius = r,
@@ -85,7 +96,6 @@ fun HardwareJackSocket(modifier: Modifier = Modifier, size: Dp = 20.dp) {
     Canvas(modifier = modifier.size(size)) {
         val r = this.size.minDimension / 2f
         val c = Offset(r, r)
-        // Outer brass hex/ring collar
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(Color(0xFFE3C892), BabittaPalette.BrassRing, Color(0xFF6E5834)),
@@ -95,13 +105,11 @@ fun HardwareJackSocket(modifier: Modifier = Modifier, size: Dp = 20.dp) {
             radius = r,
             center = c
         )
-        // Inner dark metallic bevel
         drawCircle(
             color = Color(0xFF2B2D31),
             radius = r * 0.70f,
             center = c
         )
-        // Deep 3.5mm socket hole
         drawCircle(
             color = Color(0xFF050608),
             radius = r * 0.45f,
@@ -115,37 +123,44 @@ fun RotaryHardwareKnob(
     label: String,
     value: Float,
     onValueChange: (Float) -> Unit,
+    onDragStart: () -> Unit = {},
     modifier: Modifier = Modifier,
     knobSize: Dp = 54.dp
 ) {
     val haptics = LocalHapticFeedback.current
     var internalValue by remember(value) { mutableFloatStateOf(value.coerceIn(0f, 1f)) }
+    val percent = (internalValue * 100).toInt()
 
     Column(
-        modifier = modifier,
+        modifier = modifier.semantics {
+            contentDescription = "$label rotary knob"
+            stateDescription = "$percent percent"
+        },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Canvas(
             modifier = Modifier
                 .size(knobSize + 14.dp)
                 .pointerInput(Unit) {
-                    detectVerticalDragGestures { change, dragAmount ->
-                        change.consume()
-                        val delta = -dragAmount / 240f
-                        val next = (internalValue + delta).coerceIn(0f, 1f)
-                        if (kotlin.math.abs(next - internalValue) >= 0.04f) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    detectVerticalDragGestures(
+                        onDragStart = { onDragStart() },
+                        onVerticalDrag = { change, dragAmount ->
+                            change.consume()
+                            val delta = -dragAmount / 240f
+                            val next = (internalValue + delta).coerceIn(0f, 1f)
+                            if (kotlin.math.abs(next - internalValue) >= 0.04f) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            internalValue = next
+                            onValueChange(next)
                         }
-                        internalValue = next
-                        onValueChange(next)
-                    }
+                    )
                 }
         ) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val outerRadius = size.minDimension / 2f
             val knobRadius = outerRadius * 0.74f
 
-            // Precision tick marks around 270 deg sweep (135 deg to 405 deg)
             val tickCount = 13
             for (i in 0 until tickCount) {
                 val frac = i.toFloat() / (tickCount - 1)
@@ -169,14 +184,12 @@ fun RotaryHardwareKnob(
                 )
             }
 
-            // Knurled dark outer skirt
             drawCircle(
                 color = Color(0xFF121316),
                 radius = knobRadius + 1.5.dp.toPx(),
                 center = center
             )
 
-            // Brushed machined aluminum cap
             drawCircle(
                 brush = Brush.sweepGradient(
                     colors = listOf(
@@ -192,7 +205,6 @@ fun RotaryHardwareKnob(
                 center = center
             )
 
-            // Inner specular bevel
             drawCircle(
                 color = Color(0xFF2A2C30).copy(alpha = 0.55f),
                 radius = knobRadius * 0.86f,
@@ -200,7 +212,6 @@ fun RotaryHardwareKnob(
                 style = Stroke(width = 1.2.dp.toPx())
             )
 
-            // Amber/Cyan position indicator notch
             val pointerDeg = 135.0 + internalValue * 270.0
             val pointerRad = pointerDeg * PI / 180.0
             val pStart = knobRadius * 0.28f
@@ -220,13 +231,12 @@ fun RotaryHardwareKnob(
             )
         }
 
-        Spacer(Modifier.height(2.dp))
         Text(
             text = label,
-            fontSize = 8.5.sp,
+            fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.6.sp,
+            letterSpacing = 0.4.sp,
             color = BabittaPalette.TitaniumPlate
         )
     }
@@ -241,13 +251,18 @@ fun HardwareToggleSwitch(
 ) {
     val haptics = LocalHapticFeedback.current
     Column(
-        modifier = modifier.clickable {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            onClick()
-        },
+        modifier = modifier
+            .semantics {
+                contentDescription = "$label toggle switch"
+                stateDescription = if (isActive) "Engaged" else "Off"
+                role = Role.Switch
+            }
+            .clickable {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // LED status indicator dot
         Box(
             modifier = Modifier
                 .size(6.dp)
@@ -255,13 +270,10 @@ fun HardwareToggleSwitch(
                 .background(if (isActive) BabittaPalette.AmberTick else Color(0xFF3A3D44))
                 .border(0.5.dp, Color(0xFF141517), CircleShape)
         )
-        Spacer(Modifier.height(5.dp))
 
-        // Metallic toggle switch nut + lever
         Canvas(modifier = Modifier.size(30.dp)) {
             val c = Offset(size.width / 2f, size.height / 2f)
             val r = size.minDimension / 2f
-            // Hex nut base
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(Color(0xFFC5BEB2), Color(0xFF5A5D63)),
@@ -271,13 +283,11 @@ fun HardwareToggleSwitch(
                 radius = r * 0.88f,
                 center = c
             )
-            // Recessed collar
             drawCircle(
                 color = Color(0xFF1B1C20),
                 radius = r * 0.56f,
                 center = c
             )
-            // Metallic bat lever (tilted up when active, down when off)
             val leverTipY = if (isActive) c.y - r * 0.65f else c.y + r * 0.65f
             drawLine(
                 brush = Brush.verticalGradient(
@@ -290,10 +300,9 @@ fun HardwareToggleSwitch(
             )
         }
 
-        Spacer(Modifier.height(3.dp))
         Text(
             text = label,
-            fontSize = 8.5.sp,
+            fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = if (isActive) BabittaPalette.AmberTick else BabittaPalette.TextSecondary
@@ -304,23 +313,27 @@ fun HardwareToggleSwitch(
 @Composable
 fun OledWavetableVisualizer(
     isPlaying: Boolean,
+    isScreenActive: Boolean,
     subBoost: Float,
     midTone: Float,
     highAir: Float,
     sampleRateLabel: String,
     bitrateLabel: String,
+    statusLabel: String,
     modifier: Modifier = Modifier
 ) {
+    val shouldAnimate = isPlaying && isScreenActive
     val infiniteTransition = rememberInfiniteTransition(label = "oled_wavetable")
-    val phase by infiniteTransition.animateFloat(
+    val animatedPhase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isPlaying) 2400 else 9000, easing = LinearEasing),
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
             repeatMode = AnimRepeatMode.Restart
         ),
         label = "wavetable_phase"
     )
+    val phase = if (shouldAnimate) animatedPhase else 0.75f
 
     Column(
         modifier = modifier
@@ -330,7 +343,6 @@ fun OledWavetableVisualizer(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            // Left dB scale column
             Column(
                 modifier = Modifier.align(Alignment.CenterStart).padding(end = 4.dp),
                 verticalArrangement = Arrangement.SpaceBetween
@@ -338,7 +350,7 @@ fun OledWavetableVisualizer(
                 listOf("+18", "+12", " 0", "dB", "-12", "-24", "-48").forEach { tick ->
                     Text(
                         text = tick,
-                        fontSize = 7.5.sp,
+                        fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         color = BabittaPalette.TextSecondary.copy(alpha = 0.75f),
                         lineHeight = 11.sp
@@ -346,21 +358,19 @@ fun OledWavetableVisualizer(
                 }
             }
 
-            // 3D Cyan Wavetable Mesh Canvas
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 24.dp, top = 4.dp, bottom = 14.dp, end = 4.dp)
+                    .padding(start = 28.dp, top = 4.dp, bottom = 16.dp, end = 4.dp)
             ) {
                 val w = size.width
                 val h = size.height
                 val layers = 11
                 val points = 42
-                val ampScale = (if (isPlaying) 0.28f else 0.12f) + (subBoost * 0.14f)
+                val ampScale = (if (isPlaying) 0.28f else 0.14f) + (subBoost * 0.14f)
                 val freqMult = 2.0f + midTone * 2.2f
                 val harmonic = 0.35f + highAir * 0.45f
 
-                // Subtle diagonal perspective baseline
                 drawLine(
                     color = BabittaPalette.CyanGlow.copy(alpha = 0.16f),
                     start = Offset(0f, h * 0.52f),
@@ -398,7 +408,6 @@ fun OledWavetableVisualizer(
                     )
                 }
 
-                // Bottom frequency axis line + ticks
                 val axisY = h - 1.dp.toPx()
                 drawLine(
                     color = BabittaPalette.TextSecondary.copy(alpha = 0.5f),
@@ -417,21 +426,19 @@ fun OledWavetableVisualizer(
                 }
             }
 
-            // Bottom Hz labels
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 4.dp),
+                    .padding(start = 28.dp, end = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("10Hz", fontSize = 7.5.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
-                Text("10Hz - 22kHz", fontSize = 7.5.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
-                Text("TAP FOR ART", fontSize = 7.5.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.CyanGlow.copy(alpha = 0.7f))
+                Text("10Hz", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
+                Text("10Hz-22kHz", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
+                Text("ART", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.CyanGlow)
             }
         }
 
-        // OLED Footer Telemetry Strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -441,22 +448,22 @@ fun OledWavetableVisualizer(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "SAMPLE: $sampleRateLabel",
-                fontSize = 8.sp,
+                text = "SR: $sampleRateLabel",
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
                 color = BabittaPalette.CyanGlow
             )
             Text(
-                text = "BITRATE: $bitrateLabel",
-                fontSize = 8.sp,
+                text = "BR: $bitrateLabel",
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
                 color = BabittaPalette.CyanGlow
             )
             Text(
-                text = "BUFFER: STABLE",
-                fontSize = 8.sp,
+                text = statusLabel,
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
-                color = BabittaPalette.CyanBright
+                color = if (statusLabel == "ERROR") BabittaPalette.AmberTick else BabittaPalette.CyanBright
             )
         }
     }
