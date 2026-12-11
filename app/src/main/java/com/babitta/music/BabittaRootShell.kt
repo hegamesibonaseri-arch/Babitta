@@ -62,6 +62,19 @@ fun BabittaRootShell(
     var showAudioTools by remember { mutableStateOf(false) }
     var errorDismissed by remember(playerState.playbackError) { mutableStateOf(false) }
 
+    val statusParts = buildList {
+        if (abLoopState.isLooping) {
+            add("A-B LOOP ACTIVE")
+        } else if (abLoopState.pointAMs != null) {
+            add("LOOP PT A SET")
+        }
+        if (sleepTimerState.isActive && sleepTimerState.remainingMs > 0L) {
+            val mins = ((sleepTimerState.remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+            add("SLEEP ${mins}m")
+        }
+    }
+    val activeAudioStatusBadge = statusParts.joinToString(" // ").ifBlank { null }
+
     val titaniumBrush = remember {
         Brush.horizontalGradient(
             colors = listOf(Color(0xFFB5AEA2), BabittaPalette.TitaniumLight, BabittaPalette.TitaniumPlate, Color(0xFFAFA89C))
@@ -193,6 +206,7 @@ fun BabittaRootShell(
         }
 
         if (playerState.currentTrack != null) {
+            val dur = playerState.durationMs.coerceAtLeast(1L)
             BabittaPlayerContainer(
                 uiState = playerState,
                 isExpanded = isPlayerExpanded,
@@ -216,6 +230,16 @@ fun BabittaRootShell(
                     if (!eqState.isEnabled) playerViewModel.setEqEnabled(true)
                     playerViewModel.setEqBandLevel(4, (norm - 0.5f) * 24f)
                 },
+                onSeekToLyricMs = { targetMs ->
+                    val frac = (targetMs.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                    playerViewModel.seekToFraction(frac)
+                },
+                onSelectQueueIndex = { queueIdx ->
+                    if (playerState.upNextQueue.isNotEmpty()) {
+                        playerViewModel.playQueue(playerState.upNextQueue, queueIdx.coerceIn(0, playerState.upNextQueue.lastIndex))
+                    }
+                },
+                activeAudioStatusBadge = activeAudioStatusBadge,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = if (isPlayerExpanded) 0.dp else 80.dp)

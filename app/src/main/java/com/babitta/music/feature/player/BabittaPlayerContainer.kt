@@ -79,6 +79,9 @@ fun BabittaPlayerContainer(
     onSubBoostChange: (Float) -> Unit = {},
     onMidToneChange: (Float) -> Unit = {},
     onHighAirChange: (Float) -> Unit = {},
+    onSeekToLyricMs: (Long) -> Unit = {},
+    onSelectQueueIndex: (Int) -> Unit = {},
+    activeAudioStatusBadge: String? = null,
     modifier: Modifier = Modifier
 ) {
     val track = uiState.currentTrack ?: return
@@ -105,7 +108,8 @@ fun BabittaPlayerContainer(
                     onOpenAudioTools = onOpenAudioTools,
                     onSubBoostChange = onSubBoostChange,
                     onMidToneChange = onMidToneChange,
-                    onHighAirChange = onHighAirChange
+                    onHighAirChange = onHighAirChange,
+                    activeAudioStatusBadge = activeAudioStatusBadge
                 )
             } else {
                 MiniPlayerBar(
@@ -125,7 +129,9 @@ fun BabittaPlayerContainer(
             lyrics = uiState.lyrics,
             activeLyricIndex = uiState.activeLyricIndex,
             upNextQueue = uiState.upNextQueue,
-            onDismiss = { showLyricsQueueSheet = false }
+            onDismiss = { showLyricsQueueSheet = false },
+            onSeekToLyricMs = onSeekToLyricMs,
+            onSelectQueueIndex = onSelectQueueIndex
         )
     }
 }
@@ -232,7 +238,8 @@ private fun FullNowPlayingScreen(
     onOpenAudioTools: () -> Unit,
     onSubBoostChange: (Float) -> Unit,
     onMidToneChange: (Float) -> Unit,
-    onHighAirChange: (Float) -> Unit
+    onHighAirChange: (Float) -> Unit,
+    activeAudioStatusBadge: String? = null
 ) {
     val track = uiState.currentTrack ?: return
     val context = LocalContext.current
@@ -438,6 +445,21 @@ private fun FullNowPlayingScreen(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 color = BabittaPalette.TitaniumLight
+                            )
+                        }
+                        if (!activeAudioStatusBadge.isNullOrBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = activeAudioStatusBadge,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = BabittaPalette.AmberTick,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFF231B14))
+                                    .border(1.dp, BabittaPalette.AmberTick.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Refresh
@@ -35,7 +36,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,8 +55,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.babitta.music.core.ui.theme.BabittaPalette
+import com.babitta.music.domain.model.AudioSource
 import com.babitta.music.domain.model.Track
 import com.babitta.music.feature.player.HardwareScrew
+
+private enum class LibraryViewMode(val label: String) {
+    TRACKS("ALL TRACKS"),
+    FOLDERS("BY FOLDER")
+}
+
+private fun Track.folderName(): String = when (val src = source) {
+    is AudioSource.LocalFile -> src.folderPath.substringBeforeLast('/', "").substringAfterLast('/').ifBlank { "ROOT" }
+    is AudioSource.RemoteStream -> src.providerName.ifBlank { "ONLINE" }
+}
 
 @Composable
 fun MediaLibraryScreen(
@@ -74,19 +89,27 @@ fun MediaLibraryScreen(
         )
     }
 
-    val (freeGb, usedFraction) = remember(uiState.isScanning) {
-        try {
-            val stat = android.os.StatFs(android.os.Environment.getDataDirectory().path)
-            val freeBytes = stat.availableBytes.toDouble()
-            val totalBytes = stat.totalBytes.coerceAtLeast(1L).toDouble()
-            val freeG = freeBytes / (1024.0 * 1024.0 * 1024.0)
-            val usedFrac = ((totalBytes - freeBytes) / totalBytes).toFloat().coerceIn(0f, 1f)
-            freeG to usedFrac
-        } catch (_: Exception) {
-            0.0 to 0f
+    val freeGb = uiState.freeStorageBytes / (1024.0 * 1024.0 * 1024.0)
+    val totalGb = uiState.totalStorageBytes.coerceAtLeast(1L) / (1024.0 * 1024.0 * 1024.0)
+    val usedFraction = ((totalGb - freeGb) / totalGb).toFloat().coerceIn(0f, 1f)
+    val tracks = uiState.tracks
+
+    var viewMode by remember { mutableStateOf(LibraryViewMode.TRACKS) }
+    var selectedFolder by remember { mutableStateOf<String?>(null) }
+
+    val folderGroups = remember(tracks) {
+        tracks.groupBy { it.folderName() }
+            .entries
+            .sortedBy { it.key.lowercase() }
+    }
+
+    val visibleTracks = remember(tracks, viewMode, selectedFolder) {
+        if (viewMode == LibraryViewMode.FOLDERS && selectedFolder != null) {
+            tracks.filter { it.folderName() == selectedFolder }
+        } else {
+            tracks
         }
     }
-    val tracks = uiState.tracks
 
     Column(
         modifier = modifier
@@ -128,10 +151,35 @@ fun MediaLibraryScreen(
             }
         }
 
+        // View Mode Switcher (ALL TRACKS vs BY FOLDER) + Filter Chips
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            items(LibraryViewMode.entries) { mode ->
+                val isSelected = viewMode == mode && selectedFolder == null
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        viewMode = mode
+                        selectedFolder = null
+                    },
+                    label = {
+                        Text(
+                            text = mode.label,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = BabittaPalette.ElevatedCard,
+                        labelColor = BabittaPalette.CyanBright,
+                        selectedContainerColor = BabittaPalette.AmberTick,
+                        selectedLabelColor = BabittaPalette.OledScreenBg
+                    )
+                )
+            }
             items(LibraryFilter.entries) { filter ->
                 val selected = uiState.activeFilter == filter
                 FilterChip(
@@ -199,17 +247,61 @@ fun MediaLibraryScreen(
                         )
                     }
                 }
-            } else {
+            } else if (viewMode == LibraryViewMode.FOLDERS && selectedFolder == null) {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 12.dp)
                 ) {
-                    itemsIndexed(tracks, key = { _: Int, t: Track -> t.id }) { idx: Int, track: Track ->
-                        TrackRowItem(
-                            track = track,
-                            isActive = track.id == activeTrackId,
-                            onClick = { onTrackClick(tracks, idx) }
+                    items(folderGroups, key = { it.key }) { (folderName, folderTracks) ->
+                        FolderRowItem(
+                            folderName = folderName,
+                            trackCount = folderTracks.size,
+                            onClick = { selectedFolder = folderName }
                         )
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (viewMode == LibraryViewMode.FOLDERS && selectedFolder != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(BabittaPalette.OledScreenBg)
+                                .border(1.dp, BabittaPalette.CyanGlow.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .clickable { selectedFolder = null }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "FOLDER // $selectedFolder (${visibleTracks.size})",
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = BabittaPalette.CyanBright
+                            )
+                            Text(
+                                text = "ALL FOLDERS",
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = BabittaPalette.AmberTick
+                            )
+                        }
+                    }
+
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp)
+                    ) {
+                        itemsIndexed(visibleTracks, key = { _: Int, t: Track -> t.id }) { idx: Int, track: Track ->
+                            TrackRowItem(
+                                track = track,
+                                isActive = track.id == activeTrackId,
+                                onClick = { onTrackClick(visibleTracks, idx) }
+                            )
+                        }
                     }
                 }
             }
@@ -323,7 +415,7 @@ fun MediaLibraryScreen(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "${tracks.size} TRACKS",
+                            text = "${folderGroups.size} FOLDERS // ${tracks.size} TRACKS",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             color = BabittaPalette.CyanGlow
@@ -332,6 +424,54 @@ fun MediaLibraryScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FolderRowItem(
+    folderName: String,
+    trackCount: Int,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(BabittaPalette.CharcoalSurface)
+            .border(1.dp, BabittaPalette.TitaniumDark.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+            .semantics { contentDescription = "Folder $folderName, $trackCount tracks" }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Folder,
+            contentDescription = null,
+            tint = BabittaPalette.CyanGlow,
+            modifier = Modifier.size(26.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = folderName,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = BabittaPalette.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "$trackCount AUDIO FILES",
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                color = BabittaPalette.TitaniumPlate
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = "Open folder $folderName",
+            tint = BabittaPalette.TitaniumPlate
+        )
     }
 }
 
