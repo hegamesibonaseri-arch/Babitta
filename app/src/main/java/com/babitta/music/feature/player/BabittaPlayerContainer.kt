@@ -130,6 +130,8 @@ fun BabittaPlayerContainer(
             activeLyricIndex = uiState.activeLyricIndex,
             upNextQueue = uiState.upNextQueue,
             onDismiss = { showLyricsQueueSheet = false },
+            lyricTimeMs = { entry -> entry.timeMs },
+            lyricText = { entry -> entry.text },
             onSeekToLyricMs = onSeekToLyricMs,
             onSelectQueueIndex = onSelectQueueIndex
         )

@@ -41,16 +41,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.babitta.music.core.ui.theme.BabittaPalette
-import com.babitta.music.domain.model.LyricLine
 import com.babitta.music.domain.model.Track
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LyricsAndQueueBottomSheet(
-    lyrics: List<LyricLine>,
+fun <T> LyricsAndQueueBottomSheet(
+    lyrics: List<T>,
     activeLyricIndex: Int,
     upNextQueue: List<Track>,
     onDismiss: () -> Unit,
+    lyricTimeMs: (T) -> Long = { 0L },
+    lyricText: (T) -> String = { it.toString() },
     onSeekToLyricMs: (Long) -> Unit = {},
     onSelectQueueIndex: (Int) -> Unit = {}
 ) {
@@ -135,10 +136,10 @@ fun LyricsAndQueueBottomSheet(
                             .height(340.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        itemsIndexed(lyrics) { index: Int, entry: LyricLine ->
+                        itemsIndexed(lyrics) { index: Int, entry: T ->
                             val isCurrent = index == activeLyricIndex
-                            val lineTimeMs = entry.timeMs
-                            val lineText = entry.text
+                            val ms = lyricTimeMs(entry)
+                            val lineStr = lyricText(entry)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -149,21 +150,19 @@ fun LyricsAndQueueBottomSheet(
                                         color = if (isCurrent) BabittaPalette.CyanGlow else Color.Transparent,
                                         shape = RoundedCornerShape(8.dp)
                                     )
-                                    .clickable {
-                                        onSeekToLyricMs(lineTimeMs)
-                                    }
+                                    .clickable { onSeekToLyricMs(ms) }
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = formatTimestamp(lineTimeMs),
+                                    text = formatTimestamp(ms),
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = if (isCurrent) BabittaPalette.AmberTick else BabittaPalette.TextSecondary,
                                     modifier = Modifier.width(54.dp)
                                 )
                                 Text(
-                                    text = lineText,
+                                    text = lineStr,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                                     color = if (isCurrent) BabittaPalette.CyanBright else BabittaPalette.TextPrimary,

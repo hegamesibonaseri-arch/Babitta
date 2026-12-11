@@ -63,9 +63,12 @@ fun BabittaRootShell(
     var errorDismissed by remember(playerState.playbackError) { mutableStateOf(false) }
 
     val statusParts = buildList {
-        if (abLoopState.isEnabled) {
-            add("A-B LOOP ACTIVE")
-        } else if (abLoopState.pointAMs != null) {
+        
+        if (sleepTimerState.isActive && sleepTimerState.remainingMs > 0L) {
+            val mins = ((sleepTimerState.remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+            add("SLEEP ${mins}m")
+        }
+    } else if (abLoopState.pointAMs != null) {
             add("LOOP PT A SET")
         }
         if (sleepTimerState.isActive && sleepTimerState.remainingMs > 0L) {
