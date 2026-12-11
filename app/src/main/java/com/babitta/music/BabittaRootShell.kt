@@ -2,8 +2,11 @@ package com.babitta.music
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
@@ -22,7 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.babitta.music.core.ui.theme.BabittaPalette
 import com.babitta.music.feature.library.LibraryViewModel
@@ -47,6 +55,12 @@ fun BabittaRootShell(
     var isPlayerExpanded by remember { mutableStateOf(false) }
     var showAudioTools by remember { mutableStateOf(false) }
 
+    val titaniumBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(Color(0xFFB5AEA2), BabittaPalette.TitaniumLight, BabittaPalette.TitaniumPlate, Color(0xFFAFA89C))
+        )
+    }
+
     BackHandler(enabled = isPlayerExpanded) {
         isPlayerExpanded = false
     }
@@ -60,33 +74,57 @@ fun BabittaRootShell(
             containerColor = BabittaPalette.ObsidianBg,
             bottomBar = {
                 if (!isPlayerExpanded) {
-                    NavigationBar(containerColor = BabittaPalette.CharcoalSurface) {
-                        NavigationBarItem(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            icon = { Icon(Icons.Rounded.Folder, contentDescription = "Local Folders") },
-                            label = { Text("Local Folders") },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = BabittaPalette.OledScreenBg,
-                                selectedTextColor = BabittaPalette.CyanGlow,
-                                indicatorColor = BabittaPalette.CyanGlow,
-                                unselectedIconColor = BabittaPalette.TextSecondary,
-                                unselectedTextColor = BabittaPalette.TextSecondary
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(titaniumBrush)
+                            .border(0.5.dp, Color(0xFF706B63))
+                    ) {
+                        NavigationBar(
+                            containerColor = Color.Transparent,
+                            tonalElevation = 0.dp
+                        ) {
+                            NavigationBarItem(
+                                selected = selectedTab == 0,
+                                onClick = { selectedTab = 0 },
+                                icon = { Icon(Icons.Rounded.Folder, contentDescription = "Local Folders") },
+                                label = {
+                                    Text(
+                                        text = "LOCAL FOLDERS",
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = BabittaPalette.CyanBright,
+                                    selectedTextColor = Color(0xFF141517),
+                                    indicatorColor = Color(0xFF141517),
+                                    unselectedIconColor = Color(0xFF2B2D32),
+                                    unselectedTextColor = Color(0xFF2B2D32)
+                                )
                             )
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            icon = { Icon(Icons.Rounded.Public, contentDescription = "Online") },
-                            label = { Text("Online") },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = BabittaPalette.OledScreenBg,
-                                selectedTextColor = BabittaPalette.CyanGlow,
-                                indicatorColor = BabittaPalette.CyanGlow,
-                                unselectedIconColor = BabittaPalette.TextSecondary,
-                                unselectedTextColor = BabittaPalette.TextSecondary
+                            NavigationBarItem(
+                                selected = selectedTab == 1,
+                                onClick = { selectedTab = 1 },
+                                icon = { Icon(Icons.Rounded.Public, contentDescription = "Online") },
+                                label = {
+                                    Text(
+                                        text = "ONLINE",
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = BabittaPalette.CyanBright,
+                                    selectedTextColor = Color(0xFF141517),
+                                    indicatorColor = Color(0xFF141517),
+                                    unselectedIconColor = Color(0xFF2B2D32),
+                                    unselectedTextColor = Color(0xFF2B2D32)
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }

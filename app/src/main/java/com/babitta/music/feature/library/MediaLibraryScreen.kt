@@ -1,6 +1,5 @@
 package com.babitta.music.feature.library
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,18 +14,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -36,231 +35,355 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.babitta.music.core.ui.theme.BabittaPalette
-import com.babitta.music.core.ui.theme.LocalBabittaColors
 import com.babitta.music.domain.model.Track
+import com.babitta.music.feature.player.HardwareScrew
 
 @Composable
 fun MediaLibraryScreen(
     uiState: LibraryUiState,
     onFilterSelected: (LibraryFilter) -> Unit,
     onScanLocalFolders: () -> Unit,
-    onTrackClick: (queue: List<Track>, index: Int) -> Unit,
+    onTrackClick: (List<Track>, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val extendedColors = LocalBabittaColors.current
-    val expandedFolders = remember { mutableStateMapOf<String, Boolean>() }
+    val titaniumBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(Color(0xFFB5AEA2), BabittaPalette.TitaniumLight, BabittaPalette.TitaniumPlate, Color(0xFFAFA89C))
+        )
+    }
+    val gunmetalBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF2B2D32), Color(0xFF1F2125), Color(0xFF141517))
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BabittaPalette.ObsidianBg)
-            .padding(horizontal = 16.dp)
+            .background(gunmetalBrush)
+            .statusBarsPadding()
     ) {
-        Spacer(Modifier.height(12.dp))
+        // Brushed Titanium Header Module Plate
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(titaniumBrush)
+                .border(0.5.dp, Color(0xFF706B63))
+                .padding(horizontal = 10.dp, vertical = 10.dp)
+        ) {
+            HardwareScrew(modifier = Modifier.align(Alignment.TopStart), size = 10.dp)
+            HardwareScrew(modifier = Modifier.align(Alignment.TopEnd), size = 10.dp)
+            HardwareScrew(modifier = Modifier.align(Alignment.BottomStart), size = 10.dp)
+            HardwareScrew(modifier = Modifier.align(Alignment.BottomEnd), size = 10.dp)
 
-        Text(
-            text = "MEDIA LIBRARY & FOLDERS",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = BabittaPalette.SoftGoldHighlight
-        )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Text(
+                    text = "BABITTA // MEDIA LIBRARY & FOLDERS",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.8.sp,
+                    color = Color(0xFF141517)
+                )
+                Text(
+                    text = "MODULE 00: LOCAL AUDIO STORAGE & INDEX",
+                    fontSize = 8.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF34373D)
+                )
+            }
+        }
 
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
+        // Filter Chips Row
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            LibraryFilter.entries.forEach { filter ->
+            items(LibraryFilter.entries) { filter ->
+                val selected = uiState.selectedFilter == filter
                 FilterChip(
-                    selected = uiState.activeFilter == filter,
+                    selected = selected,
                     onClick = { onFilterSelected(filter) },
-                    label = { Text(filter.label, style = MaterialTheme.typography.labelMedium) },
+                    label = {
+                        Text(
+                            text = filter.label,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 11.sp
+                        )
+                    },
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = BabittaPalette.CharcoalSurface,
-                        labelColor = BabittaPalette.TextSecondary,
-                        selectedContainerColor = BabittaPalette.BrushedGold,
-                        selectedLabelColor = BabittaPalette.ObsidianBg
+                        labelColor = BabittaPalette.TitaniumPlate,
+                        selectedContainerColor = BabittaPalette.CyanGlow,
+                        selectedLabelColor = BabittaPalette.OledScreenBg
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selected,
+                        borderColor = BabittaPalette.TitaniumDark.copy(alpha = 0.5f),
+                        selectedBorderColor = BabittaPalette.CyanBright
                     )
                 )
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        // Track List or Empty OLED Status Module
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
         ) {
-            if (uiState.folderGroups.isEmpty()) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 36.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+            if (uiState.filteredTracks.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(BabittaPalette.OledScreenBg)
+                        .border(1.5.dp, Color(0xFF3E424B), RoundedCornerShape(14.dp))
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "No local audio files cached yet. Tap Scan below.",
+                            text = "OLED READOUT // NO CACHED AUDIO",
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            color = BabittaPalette.AmberTick
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = if (uiState.isScanning) {
+                                "Scanning local storage for audio & .lrc files..."
+                            } else {
+                                "No local audio files cached yet. Tap Scan below."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = BabittaPalette.TextSecondary
                         )
                     }
                 }
             } else {
-                items(uiState.folderGroups, key = { it.folderPath }) { folder ->
-                    val isExpanded = expandedFolders[folder.folderPath] ?: true
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = BabittaPalette.CharcoalSurface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(14.dp))
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { expandedFolders[folder.folderPath] = !isExpanded },
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = BabittaPalette.TextSecondary
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.Folder,
-                                    contentDescription = null,
-                                    tint = BabittaPalette.BrushedGold,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = folder.displayName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = BabittaPalette.TextPrimary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "${folder.tracks.size} tracks",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = BabittaPalette.TextSecondary
-                                )
-                            }
-
-                            AnimatedVisibility(visible = isExpanded) {
-                                Column(
-                                    modifier = Modifier.padding(top = 8.dp, start = 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    folder.tracks.forEachIndexed { index, track ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .clickable { onTrackClick(folder.tracks, index) }
-                                                .padding(vertical = 6.dp, horizontal = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.MusicNote,
-                                                contentDescription = null,
-                                                tint = BabittaPalette.SoftGoldHighlight,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(Modifier.width(10.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = track.title,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = BabittaPalette.TextPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = "${track.artist} • ${track.audioSpec.toBadgeLabel()}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = BabittaPalette.TextSecondary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 12.dp)
+                ) {
+                    itemsIndexed(uiState.filteredTracks, key = { _, t -> t.id }) { idx, track ->
+                        TrackRowItem(
+                            track = track,
+                            onClick = { onTrackClick(uiState.filteredTracks, idx) }
+                        )
                     }
                 }
             }
         }
 
+        // Gunmetal Scan & Storage Telemetry Module Card
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = BabittaPalette.CharcoalSurface,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp)
-                .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .border(1.dp, BabittaPalette.TitaniumDark.copy(alpha = 0.55f), RoundedCornerShape(14.dp)),
+            color = BabittaPalette.CharcoalSurface
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Button(
-                    onClick = onScanLocalFolders,
-                    enabled = !uiState.isScanning,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = BabittaPalette.BrushedGold,
-                        contentColor = BabittaPalette.ObsidianBg
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (uiState.isScanning) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = BabittaPalette.ObsidianBg
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (uiState.isScanning) BabittaPalette.ElevatedCard
+                            else BabittaPalette.TitaniumPlate
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text("Scanning Local Folders...")
-                    } else {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Scan Selected Local Folders", fontWeight = FontWeight.SemiBold)
+                        .border(
+                            1.dp,
+                            if (uiState.isScanning) BabittaPalette.CyanGlow.copy(alpha = 0.5f) else Color(0xFF706B63),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable(enabled = !uiState.isScanning, onClick = onScanLocalFolders)
+                        .padding(vertical = 12.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        if (uiState.isScanning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = BabittaPalette.CyanGlow
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "SCANNING LOCAL FOLDERS...",
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = BabittaPalette.CyanGlow
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                tint = Color(0xFF141517),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "SCAN LOCAL FOLDERS",
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp,
+                                color = Color(0xFF141517)
+                            )
+                        }
                     }
                 }
 
                 Spacer(Modifier.height(10.dp))
 
-                LinearProgressIndicator(
-                    progress = { uiState.storageInfo.usedFraction },
-                    color = BabittaPalette.BrushedGold,
-                    trackColor = BabittaPalette.ElevatedCard,
+                // Recessed OLED Storage Meter Bar
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(BabittaPalette.OledScreenBg)
+                        .border(0.5.dp, BabittaPalette.TitaniumDark.copy(alpha = 0.4f), RoundedCornerShape(5.dp))
+                        .padding(2.dp)
+                ) {
+                    LinearProgressIndicator(
+                        progress = { uiState.storageUsedFraction.coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = BabittaPalette.CyanGlow,
+                        trackColor = Color(0xFF1A222D)
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "STORAGE: ${"%.1f".format(uiState.freeStorageGb)} GB FREE",
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = BabittaPalette.TitaniumPlate
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            tint = BabittaPalette.CyanGlow,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "${uiState.filteredTracks.size} TRACKS",
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = BabittaPalette.CyanGlow
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackRowItem(
+    track: Track,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(BabittaPalette.CharcoalSurface)
+            .border(1.dp, BabittaPalette.TitaniumDark.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AsyncImage(
+            model = track.artworkUri,
+            contentDescription = track.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(BabittaPalette.OledScreenBg)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = BabittaPalette.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = track.artist,
+                style = MaterialTheme.typography.bodySmall,
+                color = BabittaPalette.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.GraphicEq,
+                    contentDescription = null,
+                    tint = BabittaPalette.CyanGlow,
+                    modifier = Modifier.size(12.dp)
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "Storage: ${"%.1f".format(uiState.storageInfo.freeGb)} GB Free",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = BabittaPalette.TextSecondary
+                    text = track.audioSpec.toBadgeLabel(),
+                    fontSize = 9.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = BabittaPalette.CyanGlow
                 )
             }
         }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = BabittaPalette.TitaniumPlate
+        )
     }
 }
