@@ -71,6 +71,11 @@ fun MediaLibraryScreen(
         )
     }
 
+    val tracks = uiState.tracks
+    val freeGb = uiState.freeStorageBytes / (1024.0 * 1024.0 * 1024.0)
+    val totalGb = uiState.totalStorageBytes.coerceAtLeast(1L) / (1024.0 * 1024.0 * 1024.0)
+    val usedFraction = ((totalGb - freeGb) / totalGb).toFloat().coerceIn(0f, 1f)
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -118,7 +123,7 @@ fun MediaLibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(LibraryFilter.entries) { filter ->
-                val selected = uiState.selectedFilter == filter
+                val selected = uiState.activeFilter == filter
                 FilterChip(
                     selected = selected,
                     onClick = { onFilterSelected(filter) },
@@ -153,7 +158,7 @@ fun MediaLibraryScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
         ) {
-            if (uiState.filteredTracks.isEmpty()) {
+            if (tracks.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -190,10 +195,10 @@ fun MediaLibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 12.dp)
                 ) {
-                    itemsIndexed(uiState.filteredTracks, key = { _, t -> t.id }) { idx, track ->
+                    itemsIndexed(tracks, key = { _: Int, t: Track -> t.id }) { idx: Int, track: Track ->
                         TrackRowItem(
                             track = track,
-                            onClick = { onTrackClick(uiState.filteredTracks, idx) }
+                            onClick = { onTrackClick(tracks, idx) }
                         )
                     }
                 }
@@ -278,7 +283,7 @@ fun MediaLibraryScreen(
                         .padding(2.dp)
                 ) {
                     LinearProgressIndicator(
-                        progress = { uiState.storageUsedFraction.coerceIn(0f, 1f) },
+                        progress = { usedFraction },
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(4.dp)),
@@ -295,7 +300,7 @@ fun MediaLibraryScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "STORAGE: ${"%.1f".format(uiState.freeStorageGb)} GB FREE",
+                        text = "STORAGE: ${"%.1f".format(freeGb)} GB FREE",
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
@@ -310,7 +315,7 @@ fun MediaLibraryScreen(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "${uiState.filteredTracks.size} TRACKS",
+                            text = "${tracks.size} TRACKS",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             color = BabittaPalette.CyanGlow
