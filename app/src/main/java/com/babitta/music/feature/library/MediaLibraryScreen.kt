@@ -74,9 +74,18 @@ fun MediaLibraryScreen(
         )
     }
 
-    val freeGb = uiState.freeStorageBytes / (1024.0 * 1024.0 * 1024.0)
-    val totalGb = uiState.totalStorageBytes.coerceAtLeast(1L) / (1024.0 * 1024.0 * 1024.0)
-    val usedFraction = ((totalGb - freeGb) / totalGb).toFloat().coerceIn(0f, 1f)
+    val (freeGb, usedFraction) = remember(uiState.isScanning) {
+        try {
+            val stat = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+            val freeBytes = stat.availableBytes.toDouble()
+            val totalBytes = stat.totalBytes.coerceAtLeast(1L).toDouble()
+            val freeG = freeBytes / (1024.0 * 1024.0 * 1024.0)
+            val usedFrac = ((totalBytes - freeBytes) / totalBytes).toFloat().coerceIn(0f, 1f)
+            freeG to usedFrac
+        } catch (_: Exception) {
+            0.0 to 0f
+        }
+    }
     val tracks = uiState.tracks
 
     Column(
