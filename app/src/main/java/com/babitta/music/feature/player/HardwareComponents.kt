@@ -3,8 +3,10 @@ package com.babitta.music.feature.player
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,16 +17,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,10 +63,16 @@ fun HardwareScrew(modifier: Modifier = Modifier, size: Dp = 12.dp) {
     Canvas(modifier = modifier.size(size)) {
         val r = this.size.minDimension / 2f
         val c = Offset(r, r)
+        // Recessed socket shadow
+        drawCircle(
+            color = Color(0xFF0E0F12).copy(alpha = 0.65f),
+            radius = r * 1.05f,
+            center = Offset(c.x + 0.6f, c.y + 0.8f)
+        )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF6B6E75), Color(0xFF2B2D31)),
-                center = Offset(r * 0.7f, r * 0.7f),
+                colors = listOf(Color(0xFF8A8E96), Color(0xFF3E4147), Color(0xFF1F2125)),
+                center = Offset(r * 0.65f, r * 0.65f),
                 radius = r * 1.4f
             ),
             radius = r,
@@ -73,20 +80,14 @@ fun HardwareScrew(modifier: Modifier = Modifier, size: Dp = 12.dp) {
         )
         drawCircle(
             color = Color(0xFF141517),
-            radius = r * 0.48f,
+            radius = r * 0.45f,
             center = c
         )
         drawLine(
-            color = Color(0xFF9EA2AA).copy(alpha = 0.45f),
-            start = Offset(c.x - r * 0.35f, c.y),
-            end = Offset(c.x + r * 0.35f, c.y),
-            strokeWidth = 1f
-        )
-        drawCircle(
-            color = Color(0xFF9EA2AA).copy(alpha = 0.5f),
-            radius = r,
-            center = c,
-            style = Stroke(width = 1f)
+            color = Color(0xFFB5B9C2).copy(alpha = 0.5f),
+            start = Offset(c.x - r * 0.34f, c.y - r * 0.1f),
+            end = Offset(c.x + r * 0.34f, c.y + r * 0.1f),
+            strokeWidth = 1.1f
         )
     }
 }
@@ -97,27 +98,28 @@ fun HardwareJackSocket(modifier: Modifier = Modifier, size: Dp = 20.dp) {
         val r = this.size.minDimension / 2f
         val c = Offset(r, r)
         drawCircle(
+            color = Color(0xFF0A0B0D).copy(alpha = 0.7f),
+            radius = r * 1.04f,
+            center = Offset(c.x + 1f, c.y + 1.5f)
+        )
+        drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFE3C892), BabittaPalette.BrassRing, Color(0xFF6E5834)),
-                center = Offset(r * 0.75f, r * 0.75f),
-                radius = r * 1.3f
+                colors = listOf(Color(0xFFF0D8A8), BabittaPalette.BrassRing, Color(0xFF5A4728)),
+                center = Offset(r * 0.7f, r * 0.7f),
+                radius = r * 1.35f
             ),
             radius = r,
             center = c
         )
-        drawCircle(
-            color = Color(0xFF2B2D31),
-            radius = r * 0.70f,
-            center = c
-        )
-        drawCircle(
-            color = Color(0xFF050608),
-            radius = r * 0.45f,
-            center = c
-        )
+        drawCircle(color = Color(0xFF23252A), radius = r * 0.68f, center = c)
+        drawCircle(color = Color(0xFF040507), radius = r * 0.44f, center = c)
     }
 }
 
+/**
+ * Bespoke 3D machined knurled aluminum rotary knob with ambient occlusion shadow,
+ * rotating knurl ridges, studio specular lighting, and mechanical detent haptics.
+ */
 @Composable
 fun RotaryHardwareKnob(
     label: String,
@@ -129,7 +131,12 @@ fun RotaryHardwareKnob(
 ) {
     val haptics = LocalHapticFeedback.current
     var internalValue by remember(value) { mutableFloatStateOf(value.coerceIn(0f, 1f)) }
-    val percent = (internalValue * 100).toInt()
+    val animatedValue by animateFloatAsState(
+        targetValue = internalValue,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 620f),
+        label = "knob_spring"
+    )
+    val percent = (animatedValue * 100).toInt()
 
     Column(
         modifier = modifier.semantics {
@@ -161,6 +168,7 @@ fun RotaryHardwareKnob(
             val outerRadius = size.minDimension / 2f
             val knobRadius = outerRadius * 0.74f
 
+            // Precision perimeter scale ticks
             val tickCount = 13
             for (i in 0 until tickCount) {
                 val frac = i.toFloat() / (tickCount - 1)
@@ -168,7 +176,7 @@ fun RotaryHardwareKnob(
                 val angleRad = angleDeg * PI / 180.0
                 val startR = knobRadius + 3.dp.toPx()
                 val endR = outerRadius - 1.dp.toPx()
-                val tickColor = if (frac <= internalValue) BabittaPalette.CyanGlow else Color(0xFF6B707A)
+                val tickColor = if (frac <= animatedValue) BabittaPalette.CyanGlow else Color(0xFF5A5F69)
                 drawLine(
                     color = tickColor,
                     start = Offset(
@@ -184,38 +192,81 @@ fun RotaryHardwareKnob(
                 )
             }
 
+            // 3D cast drop shadow + ambient occlusion ring
             drawCircle(
-                color = Color(0xFF121316),
-                radius = knobRadius + 1.5.dp.toPx(),
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent),
+                    center = Offset(center.x + 2.dp.toPx(), center.y + 3.5.dp.toPx()),
+                    radius = knobRadius * 1.18f
+                ),
+                radius = knobRadius * 1.18f,
+                center = Offset(center.x + 2.dp.toPx(), center.y + 3.5.dp.toPx())
+            )
+
+            // Dark anodized skirt
+            drawCircle(
+                color = Color(0xFF14161A),
+                radius = knobRadius + 1.2.dp.toPx(),
                 center = center
             )
 
+            // Rotating machined knurled edge ridges (24 teeth)
+            val knurlCount = 24
+            val rotOffsetRad = (animatedValue * 270.0) * PI / 180.0
+            for (k in 0 until knurlCount) {
+                val a = (k.toDouble() / knurlCount) * 2.0 * PI + rotOffsetRad
+                val innerR = knobRadius * 0.85f
+                val outerR = knobRadius * 0.99f
+                val lit = (cos(a + 0.85) * 0.5 + 0.5).toFloat()
+                drawLine(
+                    color = Color(0xFF4A4D54).copy(alpha = 0.55f + lit * 0.45f),
+                    start = Offset(center.x + (innerR * cos(a)).toFloat(), center.y + (innerR * sin(a)).toFloat()),
+                    end = Offset(center.x + (outerR * cos(a)).toFloat(), center.y + (outerR * sin(a)).toFloat()),
+                    strokeWidth = 1.5.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+
+            // Brushed aluminum top face with fixed studio light sweep
             drawCircle(
                 brush = Brush.sweepGradient(
                     colors = listOf(
-                        Color(0xFFD6D2C9),
-                        Color(0xFF8A8882),
-                        Color(0xFFE5E1D8),
-                        Color(0xFF7B7973),
-                        Color(0xFFD6D2C9)
+                        Color(0xFFDCD8CE),
+                        Color(0xFF8B8983),
+                        Color(0xFFF0ECE2),
+                        Color(0xFF76746E),
+                        Color(0xFFDCD8CE)
                     ),
                     center = center
                 ),
-                radius = knobRadius * 0.86f,
+                radius = knobRadius * 0.84f,
                 center = center
             )
 
+            // Top-left 3D chamfer specular highlight
             drawCircle(
-                color = Color(0xFF2A2C30).copy(alpha = 0.55f),
-                radius = knobRadius * 0.86f,
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.32f), Color.Transparent),
+                    center = Offset(center.x - knobRadius * 0.28f, center.y - knobRadius * 0.28f),
+                    radius = knobRadius * 0.72f
+                ),
+                radius = knobRadius * 0.84f,
+                center = center
+            )
+
+            // Machined bevel rim
+            drawCircle(
+                color = Color(0xFF2A2C30).copy(alpha = 0.6f),
+                radius = knobRadius * 0.84f,
                 center = center,
                 style = Stroke(width = 1.2.dp.toPx())
             )
 
-            val pointerDeg = 135.0 + internalValue * 270.0
+            // Recessed amber indicator groove
+            val pointerDeg = 135.0 + animatedValue * 270.0
             val pointerRad = pointerDeg * PI / 180.0
-            val pStart = knobRadius * 0.28f
-            val pEnd = knobRadius * 0.82f
+            val pStart = knobRadius * 0.26f
+            val pEnd = knobRadius * 0.80f
             drawLine(
                 color = BabittaPalette.AmberTick,
                 start = Offset(
@@ -226,7 +277,7 @@ fun RotaryHardwareKnob(
                     center.x + (pEnd * cos(pointerRad)).toFloat(),
                     center.y + (pEnd * sin(pointerRad)).toFloat()
                 ),
-                strokeWidth = 2.4.dp.toPx(),
+                strokeWidth = 2.6.dp.toPx(),
                 cap = StrokeCap.Round
             )
         }
@@ -242,6 +293,9 @@ fun RotaryHardwareKnob(
     }
 }
 
+/**
+ * 3D spring-snapping hardware toggle switch with metallic bat handle, cast shadow, and LED halo.
+ */
 @Composable
 fun HardwareToggleSwitch(
     label: String,
@@ -250,6 +304,12 @@ fun HardwareToggleSwitch(
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalHapticFeedback.current
+    val leverPos by animateFloatAsState(
+        targetValue = if (isActive) -1f else 1f,
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = 540f),
+        label = "toggle_lever_spring"
+    )
+
     Column(
         modifier = modifier
             .semantics {
@@ -263,35 +323,48 @@ fun HardwareToggleSwitch(
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // LED status indicator with glow halo when active
         Box(
             modifier = Modifier
-                .size(6.dp)
+                .size(7.dp)
                 .clip(CircleShape)
                 .background(if (isActive) BabittaPalette.AmberTick else Color(0xFF3A3D44))
-                .border(0.5.dp, Color(0xFF141517), CircleShape)
+                .border(
+                    width = if (isActive) 1.dp else 0.5.dp,
+                    color = if (isActive) BabittaPalette.AmberTick.copy(alpha = 0.5f) else Color(0xFF141517),
+                    shape = CircleShape
+                )
         )
 
-        Canvas(modifier = Modifier.size(30.dp)) {
+        Canvas(modifier = Modifier.size(32.dp)) {
             val c = Offset(size.width / 2f, size.height / 2f)
             val r = size.minDimension / 2f
+
+            // Hex nut bushing with 3D lighting
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFC5BEB2), Color(0xFF5A5D63)),
+                    colors = listOf(Color(0xFFD5CFC4), Color(0xFF5A5D63)),
                     center = Offset(c.x - 3f, c.y - 3f),
                     radius = r * 1.2f
                 ),
-                radius = r * 0.88f,
+                radius = r * 0.86f,
                 center = c
             )
-            drawCircle(
-                color = Color(0xFF1B1C20),
-                radius = r * 0.56f,
-                center = c
+            drawCircle(color = Color(0xFF141619), radius = r * 0.54f, center = c)
+
+            val leverTipY = c.y + leverPos * r * 0.68f
+            // Cast shadow of metallic bat lever
+            drawLine(
+                color = Color.Black.copy(alpha = 0.55f),
+                start = Offset(c.x + 1.5f, c.y + 2f),
+                end = Offset(c.x + 2.5f, leverTipY + 2.5f),
+                strokeWidth = 5.5.dp.toPx(),
+                cap = StrokeCap.Round
             )
-            val leverTipY = if (isActive) c.y - r * 0.65f else c.y + r * 0.65f
+            // Chrome bat lever
             drawLine(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFFECEAE4), Color(0xFF7D8088))
+                    colors = listOf(Color(0xFFF4F2EC), Color(0xFF8C9099), Color(0xFF555860))
                 ),
                 start = c,
                 end = Offset(c.x, leverTipY),
@@ -310,6 +383,11 @@ fun HardwareToggleSwitch(
     }
 }
 
+/**
+ * Real-time 3D perspective OLED wavetable terrain visualizer.
+ * Renders a 14-slice receding Z-depth history of live FFT audio bands (or harmonic fallback)
+ * with perspective foreshortening, painter's-algorithm occlusion, and zero per-frame Path allocations.
+ */
 @Composable
 fun OledWavetableVisualizer(
     isPlaying: Boolean,
@@ -320,6 +398,8 @@ fun OledWavetableVisualizer(
     sampleRateLabel: String,
     bitrateLabel: String,
     statusLabel: String,
+    spectrum: FloatArray = FloatArray(32),
+    hasLiveSpectrum: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val shouldAnimate = isPlaying && isScreenActive
@@ -334,6 +414,25 @@ fun OledWavetableVisualizer(
         label = "wavetable_phase"
     )
     val phase = if (shouldAnimate) animatedPhase else 0.75f
+
+    val sliceCount = 14
+    val pointCount = 32
+    // Pre-allocated Z-history ring buffer and reusable Path objects (zero GC churn per frame)
+    val history = remember { Array(sliceCount) { FloatArray(pointCount) } }
+    var headSlice by remember { mutableIntStateOf(0) }
+    val strokePaths = remember { Array(sliceCount) { Path() } }
+    val fillPaths = remember { Array(sliceCount) { Path() } }
+
+    LaunchedEffect(spectrum, isPlaying) {
+        if (hasLiveSpectrum && isPlaying && spectrum.isNotEmpty()) {
+            headSlice = (headSlice + 1) % sliceCount
+            val target = history[headSlice]
+            for (i in 0 until pointCount) {
+                val srcIdx = (i * spectrum.size) / pointCount
+                target[i] = spectrum[srcIdx.coerceIn(0, spectrum.lastIndex)]
+            }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -365,49 +464,80 @@ fun OledWavetableVisualizer(
             ) {
                 val w = size.width
                 val h = size.height
-                val layers = 11
-                val points = 42
-                val ampScale = (if (isPlaying) 0.28f else 0.14f) + (subBoost * 0.14f)
+                val ampScale = (if (isPlaying) 0.34f else 0.12f) + (subBoost * 0.14f)
                 val freqMult = 2.0f + midTone * 2.2f
                 val harmonic = 0.35f + highAir * 0.45f
 
+                // Horizon reference grid
                 drawLine(
-                    color = BabittaPalette.CyanGlow.copy(alpha = 0.16f),
-                    start = Offset(0f, h * 0.52f),
-                    end = Offset(w, h * 0.52f),
+                    color = BabittaPalette.CyanGlow.copy(alpha = 0.14f),
+                    start = Offset(w * 0.14f, h * 0.24f),
+                    end = Offset(w * 0.86f, h * 0.24f),
                     strokeWidth = 1f
                 )
 
-                for (layer in 0 until layers) {
-                    val depth = layer.toFloat() / (layers - 1)
-                    val path = Path()
-                    val yOffset = h * (0.28f + depth * 0.42f)
-                    val xShift = (depth - 0.5f) * w * 0.12f
-                    val alpha = (0.22f + (1f - kotlin.math.abs(depth - 0.5f) * 1.4f) * 0.72f).coerceIn(0.18f, 0.95f)
+                // Draw back-to-front (painter's algorithm) for true 3D occlusion
+                for (zIdx in 0 until sliceCount) {
+                    val depth = zIdx.toFloat() / (sliceCount - 1) // 0 = far back, 1 = foreground
+                    val perspWidth = w * (0.64f + depth * 0.36f)
+                    val xOrigin = (w - perspWidth) * 0.5f
+                    val baselineY = h * (0.26f + depth * 0.62f)
+                    val sliceAmp = h * ampScale * (0.45f + depth * 0.55f)
 
-                    for (i in 0..points) {
-                        val u = i.toFloat() / points
-                        val x = (u * w * 0.88f + w * 0.06f + xShift).coerceIn(0f, w)
+                    val ringIdx = (headSlice - (sliceCount - 1 - zIdx) + sliceCount * 2) % sliceCount
+                    val sliceBins = history[ringIdx]
+
+                    val strokePath = strokePaths[zIdx].apply { reset() }
+                    val fillPath = fillPaths[zIdx].apply { reset() }
+
+                    var peakEnergy = 0f
+                    for (i in 0 until pointCount) {
+                        val u = i.toFloat() / (pointCount - 1)
+                        val x = xOrigin + u * perspWidth
                         val envelope = sin(u * PI).toFloat()
-                        val primaryWave = sin(u * freqMult * PI + phase + depth * 2.4f).toFloat()
-                        val overtone = sin(u * freqMult * 2.0 * PI - phase * 1.3f + depth * 3.1f).toFloat() * harmonic
-                        val y = yOffset - (primaryWave + overtone) * (h * ampScale * envelope)
-                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                    }
+                        val sample = if (hasLiveSpectrum && isPlaying) {
+                            sliceBins[i] * (0.6f + envelope * 0.4f)
+                        } else {
+                            val primary = sin(u * freqMult * PI + phase + depth * 2.6f).toFloat()
+                            val overtone = sin(u * freqMult * 2.0 * PI - phase * 1.3f + depth * 3.1f).toFloat() * harmonic
+                            kotlin.math.abs(primary + overtone) * 0.52f * envelope
+                        }
+                        if (sample > peakEnergy) peakEnergy = sample
+                        val y = (baselineY - sample * sliceAmp).coerceIn(2f, h - 2f)
 
-                    val strokeColor = if (layer == layers / 2) {
-                        BabittaPalette.AmberTick.copy(alpha = 0.85f)
-                    } else {
-                        BabittaPalette.CyanGlow.copy(alpha = alpha)
+                        if (i == 0) {
+                            strokePath.moveTo(x, y)
+                            fillPath.moveTo(x, baselineY)
+                            fillPath.lineTo(x, y)
+                        } else {
+                            strokePath.lineTo(x, y)
+                            fillPath.lineTo(x, y)
+                        }
+                    }
+                    fillPath.lineTo(xOrigin + perspWidth, baselineY)
+                    fillPath.close()
+
+                    // Occlusion fill hides rear slices behind front peaks
+                    drawPath(
+                        path = fillPath,
+                        color = BabittaPalette.OledScreenBg.copy(alpha = 0.88f)
+                    )
+
+                    val fogAlpha = (0.18f + depth * 0.82f).coerceIn(0.18f, 1f)
+                    val strokeColor = when {
+                        zIdx == sliceCount - 1 -> BabittaPalette.CyanBright
+                        peakEnergy > 0.68f -> BabittaPalette.AmberTick.copy(alpha = fogAlpha)
+                        else -> BabittaPalette.CyanGlow.copy(alpha = fogAlpha)
                     }
 
                     drawPath(
-                        path = path,
+                        path = strokePath,
                         color = strokeColor,
-                        style = Stroke(width = if (layer == layers / 2) 1.6.dp.toPx() else 1.1.dp.toPx())
+                        style = Stroke(width = (0.85f + depth * 1.15f).dp.toPx())
                     )
                 }
 
+                // Bottom frequency axis
                 val axisY = h - 1.dp.toPx()
                 drawLine(
                     color = BabittaPalette.TextSecondary.copy(alpha = 0.5f),
@@ -433,8 +563,13 @@ fun OledWavetableVisualizer(
                     .padding(start = 28.dp, end = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("10Hz", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
-                Text("10Hz-22kHz", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
+                Text("20Hz", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.TextSecondary)
+                Text(
+                    text = if (hasLiveSpectrum) "3D FFT // LIVE" else "3D WAVETABLE",
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = BabittaPalette.TextSecondary
+                )
                 Text("ART", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = BabittaPalette.CyanGlow)
             }
         }

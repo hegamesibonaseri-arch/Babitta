@@ -52,8 +52,11 @@ fun BabittaRootShell(
     playerViewModel: PlayerViewModel
 ) {
     val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+    val onlineState by libraryViewModel.onlineState.collectAsStateWithLifecycle()
     val playerState by playerViewModel.uiState.collectAsStateWithLifecycle()
     val eqState by playerViewModel.equalizerState.collectAsStateWithLifecycle()
+    val spectrumState by playerViewModel.spectrumState.collectAsStateWithLifecycle()
+    val hasLiveSpectrum by playerViewModel.hasLiveSpectrum.collectAsStateWithLifecycle()
     val sleepTimerState by playerViewModel.sleepTimerState.collectAsStateWithLifecycle()
     val abLoopState by playerViewModel.abLoopState.collectAsStateWithLifecycle()
 
@@ -64,9 +67,10 @@ fun BabittaRootShell(
 
     val activeAudioStatusBadge = remember(sleepTimerState.isActive, sleepTimerState.remainingMs, abLoopState) {
         val parts = mutableListOf<String>()
-        val abText = abLoopState.toString()
-        if (abText.contains("true", ignoreCase = true) || abText.contains("loop", ignoreCase = true)) {
-            parts.add("A-B LOOP")
+        when (abLoopState) {
+            is com.babitta.music.core.audio.AbLoopState.PointASet -> parts.add("A-SET")
+            is com.babitta.music.core.audio.AbLoopState.Looping -> parts.add("A-B LOOP")
+            is com.babitta.music.core.audio.AbLoopState.Inactive -> Unit
         }
         if (sleepTimerState.isActive && sleepTimerState.remainingMs > 0L) {
             val mins = ((sleepTimerState.remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
@@ -75,11 +79,7 @@ fun BabittaRootShell(
         parts.joinToString(" // ").ifBlank { null }
     }
 
-    val titaniumBrush = remember {
-        Brush.horizontalGradient(
-            colors = listOf(Color(0xFFB5AEA2), BabittaPalette.TitaniumLight, BabittaPalette.TitaniumPlate, Color(0xFFAFA89C))
-        )
-    }
+    val titaniumBrush = com.babitta.music.core.ui.theme.BabittaMaterials.TitaniumFaceplateBrush
 
     BackHandler(enabled = isPlayerExpanded) {
         isPlayerExpanded = false
@@ -166,7 +166,13 @@ fun BabittaRootShell(
                     1 -> OnlineDiscoverScreen(
                         remoteStreams = libraryState.remoteStreams,
                         searchQuery = libraryState.searchQuery,
+                        onlineState = onlineState,
                         onSearchQueryChange = libraryViewModel::updateSearchQuery,
+                        onSearchLegalCatalog = { libraryViewModel.searchLegalCatalog() },
+                        onToggleWifiOnly = libraryViewModel::toggleWifiOnlyDownloads,
+                        onTogglePreferLossless = libraryViewModel::togglePreferLossless,
+                        onDownloadCatalogItem = libraryViewModel::downloadCatalogItem,
+                        onDownloadDirectUrl = libraryViewModel::downloadDirectUrl,
                         onAddStream = libraryViewModel::addRemoteStream,
                         onPlayStream = { queue, index -> playerViewModel.playQueue(queue, index) }
                     )
@@ -207,6 +213,9 @@ fun BabittaRootShell(
 
         if (playerState.currentTrack != null) {
             val dur = playerState.durationMs.coerceAtLeast(1L)
+            val eqSubNorm = ((eqState.bands.getOrNull(0)?.levelDb ?: 0f) / 24f + 0.5f).coerceIn(0f, 1f)
+            val eqMidNorm = ((eqState.bands.getOrNull(2)?.levelDb ?: 0f) / 24f + 0.5f).coerceIn(0f, 1f)
+            val eqHighNorm = ((eqState.bands.getOrNull(4)?.levelDb ?: 0f) / 24f + 0.5f).coerceIn(0f, 1f)
             BabittaPlayerContainer(
                 uiState = playerState,
                 isExpanded = isPlayerExpanded,
@@ -240,6 +249,11 @@ fun BabittaRootShell(
                     }
                 },
                 activeAudioStatusBadge = activeAudioStatusBadge,
+                spectrum = spectrumState,
+                hasLiveSpectrum = hasLiveSpectrum,
+                eqSubNorm = eqSubNorm,
+                eqMidNorm = eqMidNorm,
+                eqHighNorm = eqHighNorm,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = if (isPlayerExpanded) 0.dp else 80.dp)

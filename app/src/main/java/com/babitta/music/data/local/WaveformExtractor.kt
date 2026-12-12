@@ -46,54 +46,51 @@ class WaveformExtractor @Inject constructor(
                 start()
             }
 
-            var inputDone = false
-            var outputDone = false
+            val stepUs = (durationUs / barCount.coerceAtLeast(1)).coerceAtLeast(1L)
 
-            while (!outputDone) {
-                if (!inputDone) {
-                    val inIndex = codec.dequeueInputBuffer(10_000L)
+            for (bar in 0 until barCount) {
+                val targetUs = bar * stepUs
+                extractor.seekTo(targetUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                codec.flush()
+
+                var localPeak = 0
+                var framesRead = 0
+                var attempts = 0
+
+                while (framesRead < 3 && attempts < 12) {
+                    attempts++
+                    val inIndex = codec.dequeueInputBuffer(5_000L)
                     if (inIndex >= 0) {
                         val inBuffer = codec.getInputBuffer(inIndex)!!
                         val sampleSize = extractor.readSampleData(inBuffer, 0)
                         if (sampleSize < 0) {
-                            codec.queueInputBuffer(
-                                inIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM
-                            )
-                            inputDone = true
+                            codec.queueInputBuffer(inIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            break
                         } else {
-                            codec.queueInputBuffer(
-                                inIndex, 0, sampleSize, extractor.sampleTime, 0
-                            )
+                            codec.queueInputBuffer(inIndex, 0, sampleSize, extractor.sampleTime, 0)
                             extractor.advance()
                         }
                     }
-                }
 
-                val outIndex = codec.dequeueOutputBuffer(bufferInfo, 10_000L)
-                if (outIndex >= 0) {
-                    val outBuffer = codec.getOutputBuffer(outIndex)
-                    if (outBuffer != null && bufferInfo.size > 0) {
-                        val bucketIndex = ((bufferInfo.presentationTimeUs.toDouble() / durationUs) * barCount)
-                            .toInt()
-                            .coerceIn(0, barCount - 1)
-
-                        val shortBuffer = outBuffer.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                        var localPeak = 0
-                        val stride = 16
-                        var i = 0
-                        while (i < shortBuffer.remaining()) {
-                            val amp = abs(shortBuffer.get(i).toInt())
-                            if (amp > localPeak) localPeak = amp
-                            i += stride
+                    val outIndex = codec.dequeueOutputBuffer(bufferInfo, 5_000L)
+                    if (outIndex >= 0) {
+                        val outBuffer = codec.getOutputBuffer(outIndex)
+                        if (outBuffer != null && bufferInfo.size > 0) {
+                            val shortBuffer = outBuffer.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                            val stride = 12
+                            var i = 0
+                            while (i < shortBuffer.remaining()) {
+                                val amp = abs(shortBuffer.get(i).toInt())
+                                if (amp > localPeak) localPeak = amp
+                                i += stride
+                            }
+                            framesRead++
                         }
-                        val normalized = localPeak / 32768f
-                        bucketMax[bucketIndex] = max(bucketMax[bucketIndex], normalized)
-                    }
-                    codec.releaseOutputBuffer(outIndex, false)
-                    if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                        outputDone = true
+                        codec.releaseOutputBuffer(outIndex, false)
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
                     }
                 }
+                bucketMax[bar] = max(bucketMax[bar], localPeak / 32768f)
             }
 
             val globalMax = bucketMax.maxOrNull()?.takeIf { it > 0.01f } ?: 1f

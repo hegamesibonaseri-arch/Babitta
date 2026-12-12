@@ -47,6 +47,7 @@ class PlayerViewModel @Inject constructor(
     private val lrcParser: LrcParser,
     private val ambientGlowExtractor: AmbientGlowExtractor,
     private val eqController: BabittaEqualizerController,
+    private val spectrumController: com.babitta.music.core.audio.AudioSpectrumController,
     private val sleepTimerController: SleepTimerController,
     private val abLoopController: AbLoopController
 ) : ViewModel() {
@@ -55,6 +56,8 @@ class PlayerViewModel @Inject constructor(
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
     val equalizerState: StateFlow<EqualizerState> = eqController.state
+    val spectrumState: StateFlow<FloatArray> = spectrumController.spectrum
+    val hasLiveSpectrum: StateFlow<Boolean> = spectrumController.hasLiveCapture
     val sleepTimerState: StateFlow<SleepTimerState> = sleepTimerController.state
     val abLoopState: StateFlow<AbLoopState> = abLoopController.state
 
@@ -121,6 +124,7 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             BabittaPlaybackService.audioSessionId.collect { sessionId ->
                 eqController.attachToSession(sessionId)
+                spectrumController.attachToSession(sessionId)
             }
         }
     }

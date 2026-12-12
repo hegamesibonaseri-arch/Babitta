@@ -56,10 +56,22 @@ data class LibraryUiState(
     val storageInfo: StorageInfo = StorageInfo()
 )
 
+@Immutable
+data class OnlineDownloadUiState(
+    val catalogResults: List<com.babitta.music.data.remote.LegalCatalogItem> = emptyList(),
+    val isSearchingCatalog: Boolean = false,
+    val catalogError: String? = null,
+    val wifiOnlyDownloads: Boolean = true,
+    val preferLossless: Boolean = false,
+    val downloads: Map<String, com.babitta.music.data.remote.DownloadStatus> = emptyMap()
+)
+
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val babittaDao: BabittaDao,
     private val localAudioScanner: LocalAudioScanner,
+    private val legalCatalogClient: com.babitta.music.data.remote.LegalCatalogClient,
+    private val offlineDownloadManager: com.babitta.music.data.remote.OfflineDownloadManager,
     private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
@@ -67,6 +79,34 @@ class LibraryViewModel @Inject constructor(
     private val searchQuery = MutableStateFlow("")
     private val isScanning = MutableStateFlow(false)
     private val storageInfo = MutableStateFlow(StorageInfo())
+    private val catalogResults = MutableStateFlow<List<com.babitta.music.data.remote.LegalCatalogItem>>(emptyList())
+    private val isSearchingCatalog = MutableStateFlow(false)
+    private val catalogError = MutableStateFlow<String?>(null)
+    private val wifiOnlyDownloads = MutableStateFlow(true)
+    private val preferLossless = MutableStateFlow(false)
+
+    val onlineState: StateFlow<OnlineDownloadUiState> = combine(
+        catalogResults,
+        isSearchingCatalog,
+        catalogError,
+        wifiOnlyDownloads,
+        preferLossless,
+        offlineDownloadManager.downloads
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        OnlineDownloadUiState(
+            catalogResults = values[0] as List<com.babitta.music.data.remote.LegalCatalogItem>,
+            isSearchingCatalog = values[1] as Boolean,
+            catalogError = values[2] as String?,
+            wifiOnlyDownloads = values[3] as Boolean,
+            preferLossless = values[4] as Boolean,
+            downloads = values[5] as Map<String, com.babitta.music.data.remote.DownloadStatus>
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = OnlineDownloadUiState()
+    )
 
     val uiState: StateFlow<LibraryUiState> = combine(
         babittaDao.observeAllTracks(),
@@ -176,6 +216,62 @@ class LibraryViewModel @Inject constructor(
                 dateAddedSec = System.currentTimeMillis() / 1000L
             )
             babittaDao.upsertTracks(listOf(streamTrack.toEntity()))
+        }
+    }
+
+    fun toggleWifiOnlyDownloads() {
+        wifiOnlyDownloads.update { !it }
+    }
+
+    fun togglePreferLossless() {
+        preferLossless.update { !it }
+    }
+
+    fun searchLegalCatalog(query: String = searchQuery.value) {
+        if (isSearchingCatalog.value) return
+        viewModelScope.launch {
+            isSearchingCatalog.value = true
+            catalogError.value = null
+            legalCatalogClient.searchInternetArchive(query)
+                .onSuccess { items -> catalogResults.value = items }
+                .onFailure { err -> catalogError.value = err.localizedMessage ?: "Catalog search failed" }
+            isSearchingCatalog.value = false
+        }
+    }
+
+    fun downloadCatalogItem(item: com.babitta.music.data.remote.LegalCatalogItem) {
+        val lossless = preferLossless.value
+        val url = item.preferredUrl(lossless) ?: return
+        val format = item.preferredFormat(lossless)
+        viewModelScope.launch {
+            offlineDownloadManager.downloadTrack(
+                key = item.id,
+                title = item.title,
+                artist = item.artist,
+                downloadUrl = url,
+                format = format,
+                artworkUrl = item.artworkUrl,
+                wifiOnly = wifiOnlyDownloads.value
+            )
+            refreshStorageInfo()
+        }
+    }
+
+    fun downloadDirectUrl(title: String, url: String) {
+        val cleanUrl = url.trim()
+        if (cleanUrl.isBlank()) return
+        val ext = cleanUrl.substringBefore('?').substringAfterLast('.', "mp3").uppercase()
+        viewModelScope.launch {
+            offlineDownloadManager.downloadTrack(
+                key = "direct_${cleanUrl.hashCode()}",
+                title = title.trim().ifBlank { "Direct Offline Track" },
+                artist = "Direct Download",
+                downloadUrl = cleanUrl,
+                format = ext,
+                artworkUrl = null,
+                wifiOnly = wifiOnlyDownloads.value
+            )
+            refreshStorageInfo()
         }
     }
 

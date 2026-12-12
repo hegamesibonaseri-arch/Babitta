@@ -28,6 +28,31 @@ object BabittaPalette {
     val StreamAccentRed = AmberTick
     val TextPrimary = Color(0xFFF1F2F4)
     val TextSecondary = Color(0xFFA0A4AB)
+    val ChassisBevelDark = Color(0xFF17181C)
+    val TitaniumBevelBorder = Color(0xFF706B63)
+    val OledBorder = Color(0xFF4A4D55)
+    val RecessedWell = Color(0xFF181A1E)
+}
+
+object BabittaMaterials {
+    val TitaniumFaceplateBrush: androidx.compose.ui.graphics.Brush =
+        androidx.compose.ui.graphics.Brush.horizontalGradient(
+            colors = listOf(
+                Color(0xFFB5AEA2),
+                BabittaPalette.TitaniumLight,
+                BabittaPalette.TitaniumPlate,
+                Color(0xFFAFA89C)
+            )
+        )
+
+    val GunmetalChassisBrush: androidx.compose.ui.graphics.Brush =
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF2E3035),
+                Color(0xFF222428),
+                Color(0xFF141517)
+            )
+        )
 }
 
 @Immutable

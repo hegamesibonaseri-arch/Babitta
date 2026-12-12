@@ -59,8 +59,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.babitta.music.core.ui.theme.BabittaMaterials
 import com.babitta.music.core.ui.theme.BabittaPalette
 import com.babitta.music.core.ui.theme.LocalBabittaColors
+import com.babitta.music.core.ui.theme.brushedTitaniumSurface
+import com.babitta.music.core.ui.theme.oledGlassOverlay
+import com.babitta.music.core.ui.theme.rememberDeviceTilt
 import com.babitta.music.domain.model.AudioSource
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -82,6 +86,11 @@ fun BabittaPlayerContainer(
     onSeekToLyricMs: (Long) -> Unit = {},
     onSelectQueueIndex: (Int) -> Unit = {},
     activeAudioStatusBadge: String? = null,
+    spectrum: FloatArray = FloatArray(32),
+    hasLiveSpectrum: Boolean = false,
+    eqSubNorm: Float = 0.5f,
+    eqMidNorm: Float = 0.5f,
+    eqHighNorm: Float = 0.5f,
     modifier: Modifier = Modifier
 ) {
     val track = uiState.currentTrack ?: return
@@ -109,7 +118,12 @@ fun BabittaPlayerContainer(
                     onSubBoostChange = onSubBoostChange,
                     onMidToneChange = onMidToneChange,
                     onHighAirChange = onHighAirChange,
-                    activeAudioStatusBadge = activeAudioStatusBadge
+                    activeAudioStatusBadge = activeAudioStatusBadge,
+                    spectrum = spectrum,
+                    hasLiveSpectrum = hasLiveSpectrum,
+                    eqSubNorm = eqSubNorm,
+                    eqMidNorm = eqMidNorm,
+                    eqHighNorm = eqHighNorm
                 )
             } else {
                 MiniPlayerBar(
@@ -241,10 +255,16 @@ private fun FullNowPlayingScreen(
     onSubBoostChange: (Float) -> Unit,
     onMidToneChange: (Float) -> Unit,
     onHighAirChange: (Float) -> Unit,
-    activeAudioStatusBadge: String? = null
+    activeAudioStatusBadge: String? = null,
+    spectrum: FloatArray = FloatArray(32),
+    hasLiveSpectrum: Boolean = false,
+    eqSubNorm: Float = 0.5f,
+    eqMidNorm: Float = 0.5f,
+    eqHighNorm: Float = 0.5f
 ) {
     val track = uiState.currentTrack ?: return
     val context = LocalContext.current
+    val deviceTilt by com.babitta.music.core.ui.theme.rememberDeviceTilt()
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val maxVol = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
 
@@ -254,9 +274,9 @@ private fun FullNowPlayingScreen(
     var volumeKnob by remember {
         mutableFloatStateOf(lastAppliedVol.toFloat() / maxVol)
     }
-    var subBoostKnob by remember { mutableFloatStateOf(0.5f) }
-    var midToneKnob by remember { mutableFloatStateOf(0.5f) }
-    var highAirKnob by remember { mutableFloatStateOf(0.5f) }
+    var subBoostKnob by remember(eqSubNorm) { mutableFloatStateOf(eqSubNorm) }
+    var midToneKnob by remember(eqMidNorm) { mutableFloatStateOf(eqMidNorm) }
+    var highAirKnob by remember(eqHighNorm) { mutableFloatStateOf(eqHighNorm) }
     var showVisualizer by remember { mutableStateOf(true) }
 
     val statusLabel = when {
@@ -266,20 +286,11 @@ private fun FullNowPlayingScreen(
     }
 
     val sourceLabel = when (val src = track.source) {
-        is AudioSource.LocalFile -> "OFFLINE // ${src.folderPath.substringAfterLast('/').uppercase()}"
+        is AudioSource.LocalFile -> "OFFLINE // ${src.folderPath.substringAfterLast('/').ifBlank { "LOCAL" }.uppercase()}"
         is AudioSource.RemoteStream -> "ONLINE // ${src.providerName.uppercase()}"
     }
 
-    val titaniumBrush = remember {
-        Brush.horizontalGradient(
-            colors = listOf(Color(0xFFB5AEA2), BabittaPalette.TitaniumLight, BabittaPalette.TitaniumPlate, Color(0xFFAFA89C))
-        )
-    }
-    val gunmetalBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(Color(0xFF2E3035), Color(0xFF222428), Color(0xFF191B1E))
-        )
-    }
+    val gunmetalBrush = com.babitta.music.core.ui.theme.BabittaMaterials.GunmetalChassisBrush
 
     Box(
         modifier = Modifier
@@ -293,8 +304,8 @@ private fun FullNowPlayingScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(titaniumBrush)
-                        .border(0.5.dp, Color(0xFF706B63))
+                        .brushedTitaniumSurface(deviceTilt)
+                        .border(0.5.dp, BabittaPalette.TitaniumBevelBorder)
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     HardwareScrew(modifier = Modifier.align(Alignment.TopStart))
@@ -356,10 +367,11 @@ private fun FullNowPlayingScreen(
                             .heightIn(min = 156.dp, max = 204.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0xFF111317))
-                            .border(2.dp, Color(0xFF4A4D55), RoundedCornerShape(14.dp))
+                            .border(2.dp, BabittaPalette.OledBorder, RoundedCornerShape(14.dp))
                             .padding(5.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { showVisualizer = !showVisualizer }
+                            .oledGlassOverlay(deviceTilt)
                     ) {
                         if (showVisualizer) {
                             OledWavetableVisualizer(
@@ -369,8 +381,10 @@ private fun FullNowPlayingScreen(
                                 midTone = midToneKnob,
                                 highAir = highAirKnob,
                                 sampleRateLabel = "${(track.audioSpec.sampleRateHz ?: 44100) / 1000.0} kHz",
-                                bitrateLabel = "${track.audioSpec.bitrateKbps} kbps",
-                                statusLabel = statusLabel
+                                bitrateLabel = "${track.audioSpec.bitrateKbps ?: 320} kbps",
+                                statusLabel = statusLabel,
+                                spectrum = spectrum,
+                                hasLiveSpectrum = hasLiveSpectrum
                             )
                         } else {
                             AsyncImage(
@@ -647,8 +661,8 @@ private fun FullNowPlayingScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(titaniumBrush)
-                        .border(0.5.dp, Color(0xFF706B63))
+                        .brushedTitaniumSurface(deviceTilt)
+                        .border(0.5.dp, BabittaPalette.TitaniumBevelBorder)
                         .padding(horizontal = 8.dp, vertical = 10.dp)
                 ) {
                     HardwareScrew(modifier = Modifier.align(Alignment.BottomStart), size = 10.dp)

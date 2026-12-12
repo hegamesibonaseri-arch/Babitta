@@ -80,29 +80,11 @@ fun MediaLibraryScreen(
     activeTrackId: String? = null,
     modifier: Modifier = Modifier
 ) {
-    val titaniumBrush = remember {
-        Brush.horizontalGradient(
-            colors = listOf(Color(0xFFB5AEA2), BabittaPalette.TitaniumLight, BabittaPalette.TitaniumPlate, Color(0xFFAFA89C))
-        )
-    }
-    val gunmetalBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(Color(0xFF2B2D32), Color(0xFF1F2125), Color(0xFF141517))
-        )
-    }
+    val titaniumBrush = com.babitta.music.core.ui.theme.BabittaMaterials.TitaniumFaceplateBrush
+    val gunmetalBrush = com.babitta.music.core.ui.theme.BabittaMaterials.GunmetalChassisBrush
 
-    val (freeGb, usedFraction) = remember(uiState.isScanning) {
-        try {
-            val stat = StatFs(Environment.getDataDirectory().path)
-            val freeBytes = stat.availableBytes.toDouble()
-            val totalBytes = stat.totalBytes.coerceAtLeast(1L).toDouble()
-            val freeG = freeBytes / (1024.0 * 1024.0 * 1024.0)
-            val usedFrac = ((totalBytes - freeBytes) / totalBytes).toFloat().coerceIn(0f, 1f)
-            freeG to usedFrac
-        } catch (_: Exception) {
-            0.0 to 0f
-        }
-    }
+    val freeGb = uiState.storageInfo.freeGb.toDouble()
+    val usedFraction = uiState.storageInfo.usedFraction
 
     val tracks = uiState.tracks
     var viewMode by remember { mutableStateOf(LibraryViewMode.TRACKS) }
